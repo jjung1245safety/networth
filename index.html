@@ -309,10 +309,12 @@ details[open] > summary::before{content:"▾ "}
 .addrow i::after{transform:rotate(90deg)}
 .xbtn:active,.addrow:active i{filter:brightness(.9)}
 .edtg{min-width:52px}
+.edcancel{display:none;background:var(--fill)!important;color:var(--ink-2)!important}
+.panel.editing .edcancel{display:inline-block}
 .panel.editing .edtg{background:var(--blue);color:#fff}
 .panel:not(.editing) .cards .xbtn{display:none}
 .panel:not(.editing) .cards .cellin{pointer-events:none;background:transparent}
-.viewonly .edtg,.viewonly .addrow{display:none!important}
+.viewonly .edtg,.viewonly .edcancel,.viewonly .addrow{display:none!important}
 @media (max-width:760px){
   /* 보기 상태: 항목명 + 금액만 */
   .panel:not(.editing) #tA tr:not(.sub):not(.tot):not(.ro) td:not(.c-name):not(.c-out),
@@ -406,13 +408,13 @@ details[open] > summary::before{content:"▾ "}
   </section>
 
   <section class="panel">
-    <h2>자산 <span class="hb"><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <h2>자산 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
     <div class="tw"><table class="cards" id="tA"></table></div>
     <button class="addrow" id="bAddA" type="button"><i aria-hidden="true"></i>자산 추가</button>
   </section>
 
   <section class="panel">
-    <h2>부채 <span class="hb"><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <h2>부채 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
     <div class="tw"><table class="cards" id="tD"></table></div>
     <button class="addrow" id="bAddD" type="button"><i aria-hidden="true"></i>부채 추가</button>
     <div class="note info flat">전세를 준 부동산은 <b>시세를 자산에, 받은 보증금을 임대보증금 부채에</b> 각각 넣어야 순자산이 맞습니다. 본인이 낸 거주 보증금은 자산(보증금)입니다.</div>
@@ -457,7 +459,7 @@ details[open] > summary::before{content:"▾ "}
   </section>
 
   <section class="panel">
-    <h2>보유 종목 <span class="hb"><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <h2>보유 종목 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
     <div class="tw"><table class="cards" id="tH"></table></div>
     <button class="addrow" id="bAddH" type="button"><i aria-hidden="true"></i>종목 추가</button>
     <div class="note info flat"><b>원화 매입금액</b>은 증권사 앱 잔고의 "매입금액(원)"을 그대로 넣으십시오. 원화 손익과 세금이 이 값 기준입니다. <b>평단(USD)</b>까지 넣으면 손익을 주가 효과와 환율 효과로 나눠 보여줍니다. <b>팔면 세액</b>은 그 종목만 지금 전부 팔 때 올해 세금이 얼마나 늘거나(＋) 줄어드는지(−)입니다.</div>
@@ -693,10 +695,10 @@ details[open] > summary::before{content:"▾ "}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/engine.js?v=2.4.0"></script>
-<script src="js/holdings.js?v=2.4.0"></script>
-<script src="js/networth.js?v=2.4.0"></script>
-<script src="js/sync.js?v=2.4.0"></script>
-<script src="js/app.js?v=2.4.0"></script>
+<script src="js/engine.js?v=2.5.0"></script>
+<script src="js/holdings.js?v=2.5.0"></script>
+<script src="js/networth.js?v=2.5.0"></script>
+<script src="js/sync.js?v=2.5.0"></script>
+<script src="js/app.js?v=2.5.0"></script>
 </body>
 </html>

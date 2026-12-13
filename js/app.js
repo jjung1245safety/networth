@@ -3,7 +3,7 @@
    의존: engine.js · holdings.js · networth.js · sync.js (전역 함수)
    공개 저장소에 올라가는 코드이므로 개인 숫자를 넣지 않는다.
    ══════════════════════════════════════════════════════════════ */
-var APP_VERSION = "2.4.0";
+var APP_VERSION = "2.5.0";
 
 var LABEL = { mtong:"마이너스통장 상환", park:"비상자금 적립", loan:"신용대출 조기상환", invest:"투자 납입" };
 var PRESET = { A:["mtong","park","loan","invest"], B:["park","mtong","loan","invest"],
@@ -672,7 +672,7 @@ var SYNC = createSync({
   fetch: function(u, i){ return window.fetch(u, i); },
   storage: LS, deviceName: deviceName, debounceMs: 4000,
   onStatus: renderStatus,
-  onRemote: function(data){ DB = hydrate(data); DB.asOf = DB.asOf || currentYm(); renderAll(); toast("다른 기기의 최신 내용을 반영했습니다."); },
+  onRemote: function(data){ if(typeof closeAllEditing === "function" && isEditing()){ closeAllEditing(); toast("다른 기기의 변경을 받아 편집을 닫았습니다."); } DB = hydrate(data); DB.asOf = DB.asOf || currentYm(); renderAll(); toast("다른 기기의 최신 내용을 반영했습니다."); },
   onConflict: function(c){ showConflict(c); },
   flush: function(){ persistNow(); }          // 원격 판단 직전, 화면에 입력 중인 값을 먼저 저장
 });
@@ -680,6 +680,7 @@ var SYNC = createSync({
 var booted = false, persistT = null;
 function persistNow(){
   if(!booted) return;
+  if(typeof isEditing === "function" && isEditing()) return;   // 편집 중에는 '저장'을 누를 때까지 보류
   if(persistT){ clearTimeout(persistT); persistT = null; }
   try{ readSim(); }catch(e){}
   SYNC.saveLocal(serialize());
@@ -1058,13 +1059,41 @@ document.addEventListener("focusout", function(e){
 fmtNums(); setInterval(fmtNums, 400);
 
 
-/* ── 묶음별 보기 / 편집 전환 ── */
-document.addEventListener("click", function(e){
-  var b = e.target.closest && e.target.closest("[data-edit]"); if(!b) return;
-  var panel = b.closest(".panel"); if(!panel) return;
-  var on = !panel.classList.contains("editing");
-  if(!on && document.activeElement && panel.contains(document.activeElement)) try{ document.activeElement.blur(); }catch(x){}
+/* ── 묶음별 보기 / 편집: 편집 중 변경은 '저장'을 눌러야 기기·저장소에 반영, '취소'는 편집 전으로 되돌림 ── */
+var EDIT_SNAP = {};                                        // 표 id → 편집 시작 시점 사본
+function panelKey(panel){ return panel.querySelector("#tA") ? "assets" : panel.querySelector("#tD") ? "debts" : panel.querySelector("#tH") ? "holdings" : null; }
+function isEditing(){ return !!document.querySelector(".panel.editing"); }
+function setEditing(panel, on){
   panel.classList.toggle("editing", on);
-  b.textContent = on ? "완료" : "편집";
-  b.setAttribute("aria-pressed", on ? "true" : "false");
+  var b = panel.querySelector("[data-edit]");
+  if(b){ b.textContent = on ? "저장" : "편집"; b.setAttribute("aria-pressed", on ? "true" : "false"); }
+}
+function closeAllEditing(){
+  document.querySelectorAll(".panel.editing").forEach(function(p){ setEditing(p, false); });
+  EDIT_SNAP = {};
+}
+document.addEventListener("click", function(e){
+  var t = e.target.closest && e.target.closest("[data-edit],[data-edcancel]"); if(!t) return;
+  var panel = t.closest(".panel"); if(!panel) return;
+  var key = panelKey(panel); if(!key) return;
+  if(document.activeElement && panel.contains(document.activeElement)) try{ document.activeElement.blur(); }catch(x){}
+  if(t.hasAttribute("data-edcancel")){                     // 취소: 편집 전으로
+    if(EDIT_SNAP[key]){ DB[key] = JSON.parse(EDIT_SNAP[key]); delete EDIT_SNAP[key]; }
+    setEditing(panel, false);
+    if(key === "holdings") renderHoldings();
+    renderSheet(); refreshDerived(); dirty.p3 = dirty.p4 = true;
+    toast("편집을 취소했습니다.");
+    persistNow();
+    return;
+  }
+  if(!panel.classList.contains("editing")){                // 편집 시작
+    EDIT_SNAP[key] = JSON.stringify(DB[key]);
+    setEditing(panel, true);
+    return;
+  }
+  var changed = EDIT_SNAP[key] !== JSON.stringify(DB[key]);  // 저장
+  delete EDIT_SNAP[key];
+  setEditing(panel, false);
+  persistNow();
+  toast(changed ? "저장했습니다." : "바뀐 내용이 없습니다.");
 });
