@@ -17,19 +17,31 @@ var DEBT_CATS = [
   { k:"임대보증금" },   { k:"기타부채" }
 ];
 
-/* 해외주식(종목 단위) 평가액 — 만원. 브라우저에선 holdings.js 전역 함수, Node에선 require */
-function holdMan(data){
-  var f = (typeof holdingsManwon === "function") ? holdingsManwon
-        : (typeof require === "function" ? require("./holdings.js").holdingsManwon : null);
-  return f ? f(data && data.holdings, data && data.fx) : 0;
+/* 주식(종목 단위) 평가액 — 만원. 브라우저에선 holdings.js 전역 함수, Node에선 require */
+function hvKRW(h, fx){
+  var f = (typeof valueKRW === "function") ? valueKRW
+        : (typeof require === "function" ? require("./holdings.js").valueKRW : null);
+  var v = f ? f(h, fx) : 0;
+  return isFinite(v) ? v : 0;
+}
+function holdList(data){ return ((data && data.holdings) || []).filter(function(h){ return h && typeof h === "object"; }); }
+function holdMan(data, pred){
+  var fx = Number(data && data.fx) || 0;
+  return holdList(data).filter(pred || function(){ return true; }).reduce(function(s, h){ return s + hvKRW(h, fx); }, 0) / 10000;
 }
 function holdItems(data){
   var fx = Number(data && data.fx) || 0;
-  return ((data && data.holdings) || []).filter(function(h){ return h && typeof h === "object"; })
-    .map(function(h){
-      var v = (Number(h.shares) || 0) * (Number(h.price) || 0) * fx / 10000;
-      return { name: h.ticker || h.name || "종목", v: isFinite(v) ? v : 0 };
-    });
+  return holdList(data).map(function(h){ return { name: h.ticker || h.name || "종목", v: hvKRW(h, fx) / 10000 }; });
+}
+function ownerOf(x){ return x && x.owner === "spouse" ? "spouse" : "me"; }
+/* 나 · 와이프 각각의 자산·부채·순자산 (만원) */
+function ownerTotals(data){
+  var fx = Number(data && data.fx) || 0, r = { me:{ assets:0, debts:0 }, spouse:{ assets:0, debts:0 } };
+  ((data && data.assets) || []).forEach(function(x){ r[ownerOf(x)].assets += toManwon(x.amount, x.ccy, fx); });
+  ((data && data.debts)  || []).forEach(function(x){ r[ownerOf(x)].debts  += toManwon(x.amount, x.ccy, fx); });
+  holdList(data).forEach(function(h){ r[ownerOf(h)].assets += hvKRW(h, fx) / 10000; });
+  r.me.net = r.me.assets - r.me.debts; r.spouse.net = r.spouse.assets - r.spouse.debts;
+  return r;
 }
 
 /* USD·KRW → 만원 환산 */
@@ -57,7 +69,7 @@ function totals(data){
   var totalAssets = A.reduce(function(s,x){ return s + toManwon(x.amount, x.ccy, fx); }, 0);
   var totalDebts  = D.reduce(function(s,x){ return s + toManwon(x.amount, x.ccy, fx); }, 0);
 
-  var hm = holdMan(data);                    // 해외주식은 투자 분류로 합산
+  var hm = holdMan(data);                    // 주식(나·와이프, 미국·국내)은 투자 분류로 합산
   if(isFinite(hm) && hm !== 0){ assetByCat["투자"] += hm; totalAssets += hm; }
 
   return {
@@ -82,7 +94,7 @@ function metrics(data, monthlyExpense){
 
   var usd = A.reduce(function(s,x){
     return x.ccy === "USD" ? s + toManwon(x.amount, x.ccy, fx) : s;
-  }, 0) + holdMan(data);
+  }, 0) + holdMan(data, function(h){ return h.market !== "KR"; });   // 달러 자산은 미국주식만
 
   var maxItem = null, maxVal = 0;
   A.forEach(function(x){
@@ -155,5 +167,5 @@ function snapshotDiff(list){
 }
 
 if(typeof module !== "undefined")
-  module.exports = { ASSET_CATS, DEBT_CATS, toManwon, totals, metrics, liquidityBands,
+  module.exports = { ASSET_CATS, DEBT_CATS, toManwon, totals, metrics, liquidityBands, ownerTotals, ownerOf,
                      makeSnapshot, upsertSnapshot, snapshotDiff };

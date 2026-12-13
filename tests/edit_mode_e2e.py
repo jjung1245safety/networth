@@ -35,7 +35,7 @@ try:
     pg.click('button[data-p="p2"]'); pg.wait_for_timeout(300)
     pg.evaluate("window.scrollTo(0, document.getElementById('tH').getBoundingClientRect().top + scrollY - 140)")
     pg.screenshot(path="/tmp/e_hview.png")
-    hb=pg.locator('#p2 [data-edit]'); hb.click(); n2=pg.evaluate("DB.holdings.length"); pg.click("#bAddH"); pg.wait_for_timeout(200)
+    hb=pg.locator('#p2 [data-edit]').nth(0); hb.click(); n2=pg.evaluate("DB.holdings.length"); pg.click("#bAddH"); pg.wait_for_timeout(200)
     ok("종목 추가", pg.evaluate("DB.holdings.length")==n2+1)
     pg.locator("#tH .xbtn").last.click(); ok("종목 삭제", pg.evaluate("DB.holdings.length")==n2)
     # 아이콘 동일 여부: 삭제 아이콘 배경색이 세 표 모두 같음

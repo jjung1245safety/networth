@@ -15,9 +15,10 @@ function num(v){
 }
 function isObj(h){ return h && typeof h === "object"; }
 
-function valueUSD(h){ return isObj(h) ? num(h.shares) * num(h.price) : 0; }
-function valueKRW(h, fx){ return valueUSD(h) * num(fx); }
-function costKRW(h){ return isObj(h) ? num(h.costKRW) : 0; }
+function isKR(h){ return isObj(h) && h.market === "KR"; }        // 국내주식: 현재가·평단 모두 원화
+function valueUSD(h){ return isObj(h) && !isKR(h) ? num(h.shares) * num(h.price) : 0; }
+function valueKRW(h, fx){ return isKR(h) ? num(h.shares) * num(h.price) : valueUSD(h) * num(fx); }
+function costKRW(h){ return isObj(h) ? (isKR(h) ? num(h.shares) * num(h.avgKRW) : num(h.costKRW)) : 0; }
 function gainKRW(h, fx){ return isObj(h) ? valueKRW(h, fx) - costKRW(h) : 0; }
 
 function gainPct(h, fx){
@@ -25,11 +26,11 @@ function gainPct(h, fx){
   return c > 0 ? gainKRW(h, fx) / c * 100 : null;
 }
 function gainUSD(h){
-  if(!isObj(h) || !(num(h.avgUSD) > 0)) return null;
+  if(!isObj(h) || isKR(h) || !(num(h.avgUSD) > 0)) return null;
   return num(h.shares) * (num(h.price) - num(h.avgUSD));
 }
 function avgFx(h){
-  if(!isObj(h)) return null;
+  if(!isObj(h) || isKR(h)) return null;
   var base = num(h.shares) * num(h.avgUSD);
   return (base > 0 && costKRW(h) > 0) ? costKRW(h) / base : null;
 }
@@ -106,5 +107,5 @@ function holdingsManwon(list, fx){
 }
 
 if(typeof module !== "undefined")
-  module.exports = { EXEMPT, RATE, num, valueUSD, valueKRW, costKRW, gainKRW, gainPct, gainUSD, avgFx,
+  module.exports = { EXEMPT, RATE, num, isKR, valueUSD, valueKRW, costKRW, gainKRW, gainPct, gainUSD, avgFx,
                      decompose, taxOn, budget, marginalTax, weights, groups, summary, holdingsManwon };

@@ -41,7 +41,7 @@ try:
     d0=pg.evaluate("DB.debts.length"); eD.click(); pg.click("#bAddD"); cD.click()
     ok("부채 추가 후 취소", pg.evaluate("DB.debts.length")==d0)
     pg.click('button[data-p="p2"]'); pg.wait_for_timeout(300)
-    eH=pg.locator('#p2 [data-edit]'); cH=pg.locator('#p2 [data-edcancel]')
+    eH=pg.locator('#p2 [data-edit]').nth(0); cH=pg.locator('#p2 [data-edcancel]').nth(0)
     h0=pg.evaluate("DB.holdings.length"); eH.click(); pg.locator("#tH .xbtn").first.click(); cH.click(); pg.wait_for_timeout(200)
     ok("종목 삭제 후 취소", pg.evaluate("DB.holdings.length")==h0 and pg.evaluate("DB.holdings[0].ticker")=="VOO")
     eH.click(); pg.locator("#tH .xbtn").last.click(); eH.click(); pg.wait_for_timeout(300)

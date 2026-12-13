@@ -84,9 +84,11 @@ nav.tabs{background:var(--paper)}
 .kpi.hero{grid-column:span 2} .kpi.hero .k{font-size:15px} .kpi.hero .v{font-size:36px;letter-spacing:-.04em} .kpi.hero .v small{font-size:20px}
 .kpis.minor .kpi .k{font-size:13px;color:var(--ink-3)} .kpis.minor .kpi .v{font-size:19px} .kpis.minor .kpi .v small{font-size:13px}
 /* 주식·추이: 국내 관례대로 상승 빨강, 하락 파랑 */
-#p2 .v.asset,#p2 .a,#p4 .v.asset,#p4 .a{color:var(--red)}
-#p2 .v.debt,#p2 .d,#p4 .v.debt,#p4 .d{color:var(--blue)}
+#p2 .v.asset,#p2 .a,#p4 .v.asset,#p4 .a,#p6 .v.asset,#p6 .a{color:var(--red)}
+#p2 .v.debt,#p2 .d,#p4 .v.debt,#p4 .d,#p6 .v.debt,#p6 .d{color:var(--blue)}
 #p2 .c-tax,#p2 .c-tax *{color:var(--ink)!important}
+#p6 #wTax{color:var(--ink)}
+#p6 .alist .a,#p6 .alist .d{color:var(--ink)}
 
 /* 표 */
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -271,29 +273,29 @@ details[open] > summary::before{content:"▾ "}
   .cards tr.tot td{font-size:18px;font-weight:700;color:var(--ink)}
   .cards tr.ro{grid-template-columns:1fr auto}
   /* 자산·부채 목록: 1줄 = 항목명 + 원화 금액, 2줄 = 분류·통화·입력 금액 */
-  #tA tr:not(.sub):not(.tot):not(.ro),#tD tr:not(.sub):not(.tot):not(.ro){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;padding:14px 20px 16px}
-  #tA td.c-name,#tD td.c-name{grid-column:1 / -1;grid-row:1;padding-right:34px!important;align-self:center}
-  #tA td.c-out,#tD td.c-out{grid-column:1 / -1;grid-row:2;text-align:left;font-size:22px;font-weight:700;letter-spacing:-.03em;white-space:nowrap;padding:0 0 6px!important;line-height:1.25}
-  #tA .cellin.txt,#tD .cellin.txt{font-size:15px;font-weight:600;color:var(--ink-2);text-overflow:ellipsis;padding:2px 0}
-  #tA td.c-out::before,#tD td.c-out::before{display:none}
-  #tA td.c-del,#tD td.c-del{top:8px;right:8px}
-  #tA td[data-label]::before,#tD td[data-label]::before{font-size:11.5px;margin-bottom:3px}
-  #tA .cellin:not(.txt),#tD .cellin:not(.txt){padding:8px 10px;border-radius:10px}
-  #tA tr.ro,#tD tr.ro{display:flex;justify-content:space-between;align-items:center;padding:14px 50px 16px 20px}
-  #tA tr.ro td.c-out{font-size:17px;white-space:nowrap;padding:0!important}
-  #tA tr.ro td.c-name{padding-right:12px!important}
-  #tA tr.ro td:empty{display:none}
-  #tA td.c-out:not(:empty)::after,#tD td.c-out:not(:empty)::after,#tA td[data-total]::after,#tD td[data-total]::after,#tA td[data-subval]::after,#tD td[data-subval]::after{content:"만원";font-size:.8em;font-weight:600;margin-left:1px}
-  #tH tr{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  #tH td{order:10}
-  #tH td.c-name{grid-column:span 1;padding-right:0!important;order:1}
-  #tH td.c-grp{grid-column:span 1;order:2}
-  #tH td.c-del{position:static;order:3;align-self:end;justify-self:end}
-  #tH td.c-wide{grid-column:1 / -1}
-  #tH td.c-tax{grid-column:span 2}
-  #tH td.c-out{font-size:14px}
-  #tH td[data-label]::before{font-size:11.5px}
-  #tH tr.hz td.c-hide{display:none}
+  .alist tr:not(.sub):not(.tot):not(.ro),.alist tr:not(.sub):not(.tot):not(.ro){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;padding:14px 20px 16px}
+  .alist td.c-name,.alist td.c-name{grid-column:1 / -1;grid-row:1;padding-right:34px!important;align-self:center}
+  .alist td.c-out,.alist td.c-out{grid-column:1 / -1;grid-row:2;text-align:left;font-size:22px;font-weight:700;letter-spacing:-.03em;white-space:nowrap;padding:0 0 6px!important;line-height:1.25}
+  .alist .cellin.txt,.alist .cellin.txt{font-size:15px;font-weight:600;color:var(--ink-2);text-overflow:ellipsis;padding:2px 0}
+  .alist td.c-out::before,.alist td.c-out::before{display:none}
+  .alist td.c-del,.alist td.c-del{top:8px;right:8px}
+  .alist td[data-label]::before,.alist td[data-label]::before{font-size:11.5px;margin-bottom:3px}
+  .alist .cellin:not(.txt),.alist .cellin:not(.txt){padding:8px 10px;border-radius:10px}
+  .alist tr.ro,.alist tr.ro{display:flex;justify-content:space-between;align-items:center;padding:14px 50px 16px 20px}
+  .alist tr.ro td.c-out{font-size:17px;white-space:nowrap;padding:0!important}
+  .alist tr.ro td.c-name{padding-right:12px!important}
+  .alist tr.ro td:empty{display:none}
+  .alist td.c-out:not(:empty)::after,.alist td.c-out:not(:empty)::after,.alist td[data-total]::after,.alist td[data-total]::after,.alist td[data-subval]::after,.alist td[data-subval]::after{content:"만원";font-size:.8em;font-weight:600;margin-left:1px}
+  .hold tr{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .hold td{order:10}
+  .hold td.c-name{grid-column:span 1;padding-right:0!important;order:1}
+  .hold td.c-grp{grid-column:span 1;order:2}
+  .hold td.c-del{position:static;order:3;align-self:end;justify-self:end}
+  .hold td.c-wide{grid-column:1 / -1}
+  .hold td.c-tax{grid-column:span 2}
+  .hold td.c-out{font-size:14px}
+  .hold td[data-label]::before{font-size:11.5px}
+  .hold tr.hz td.c-hide{display:none}
   .sheetbox{max-height:calc(100vh - 24px - var(--sat));max-height:calc(100dvh - var(--sat) - 12px)}
 }
 @media (max-width:380px){ .kpi .v{font-size:18px} .kpi.hero .v{font-size:30px} .kpi{padding-left:16px;padding-right:16px} }
@@ -317,13 +319,13 @@ details[open] > summary::before{content:"▾ "}
 .viewonly .edtg,.viewonly .edcancel,.viewonly .addrow{display:none!important}
 @media (max-width:760px){
   /* 보기 상태: 항목명 + 금액만 */
-  .panel:not(.editing) #tA tr:not(.sub):not(.tot):not(.ro) td:not(.c-name):not(.c-out),
-  .panel:not(.editing) #tD tr:not(.sub):not(.tot):not(.ro) td:not(.c-name):not(.c-out){display:none}
-  .panel:not(.editing) #tA tr:not(.sub):not(.tot):not(.ro),.panel:not(.editing) #tD tr:not(.sub):not(.tot):not(.ro){padding:10px 20px 12px;gap:2px}
-  .panel:not(.editing) #tH td:not(.c-name):not([data-hv$="|val"]):not([data-hv$="|gain"]):not([data-hv$="|pct"]){display:none}
-  .panel:not(.editing) #tH td.c-name{grid-column:1 / -1}
-  .panel:not(.editing) #tH td.c-name .cellin{font-size:17px;padding:0}
-  .panel:not(.editing) #tH tr{padding:12px 20px 14px}
+  .panel:not(.editing) .alist tr:not(.sub):not(.tot):not(.ro) td:not(.c-name):not(.c-out),
+  .panel:not(.editing) .alist tr:not(.sub):not(.tot):not(.ro) td:not(.c-name):not(.c-out){display:none}
+  .panel:not(.editing) .alist tr:not(.sub):not(.tot):not(.ro),.panel:not(.editing) .alist tr:not(.sub):not(.tot):not(.ro){padding:10px 20px 12px;gap:2px}
+  .panel:not(.editing) .hold td:not(.c-name):not([data-hv$="|val"]):not([data-hv$="|gain"]):not([data-hv$="|pct"]){display:none}
+  .panel:not(.editing) .hold td.c-name{grid-column:1 / -1}
+  .panel:not(.editing) .hold td.c-name .cellin{font-size:17px;padding:0}
+  .panel:not(.editing) .hold tr{padding:12px 20px 14px}
   .panel.editing .cards tr:not(.sub):not(.tot):not(.ro){background:#FBFBFC}
 }
 
@@ -365,6 +367,8 @@ details[open] > summary::before{content:"▾ "}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>현황</button>
     <button role="tab" id="tb-p2" data-p="p2" aria-controls="p2" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>주식</button>
+    <button role="tab" id="tb-p6" data-p="p6" aria-controls="p6" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>와이프</button>
     <button role="tab" id="tb-p3" data-p="p3" aria-controls="p3" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 6"/></svg>분석</button>
     <button role="tab" id="tb-p4" data-p="p4" aria-controls="p4" aria-selected="false" tabindex="-1">
@@ -409,13 +413,13 @@ details[open] > summary::before{content:"▾ "}
 
   <section class="panel">
     <h2>자산 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
-    <div class="tw"><table class="cards" id="tA"></table></div>
+    <div class="tw"><table class="cards alist" id="tA"></table></div>
     <button class="addrow" id="bAddA" type="button"><i aria-hidden="true"></i>자산 추가</button>
   </section>
 
   <section class="panel">
     <h2>부채 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
-    <div class="tw"><table class="cards" id="tD"></table></div>
+    <div class="tw"><table class="cards alist" id="tD"></table></div>
     <button class="addrow" id="bAddD" type="button"><i aria-hidden="true"></i>부채 추가</button>
     <div class="note info flat">전세를 준 부동산은 <b>시세를 자산에, 받은 보증금을 임대보증금 부채에</b> 각각 넣어야 순자산이 맞습니다. 본인이 낸 거주 보증금은 자산(보증금)입니다.</div>
   </section>
@@ -426,7 +430,7 @@ details[open] > summary::before{content:"▾ "}
   <div class="note warn" id="yearNote" style="display:none"></div>
 
   <div class="kpis">
-    <div class="kpi hero"><div class="k">해외주식 평가액</div><div class="v mut" id="hVal">-</div><div class="s" id="hValS">&nbsp;</div></div>
+    <div class="kpi hero"><div class="k">내 주식 평가액</div><div class="v mut" id="hVal">-</div><div class="s" id="hValS">&nbsp;</div></div>
     <div class="kpi"><div class="k">원화 평가손익</div><div class="v mut" id="hGain">-</div><div class="s" id="hGainS">&nbsp;</div></div>
     <div class="kpi"><div class="k">환율 효과</div><div class="v mut" id="hFx">-</div><div class="s" id="hFxS">평단 입력 종목 합</div></div>
   </div>
@@ -459,15 +463,56 @@ details[open] > summary::before{content:"▾ "}
   </section>
 
   <section class="panel">
-    <h2>보유 종목 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
-    <div class="tw"><table class="cards" id="tH"></table></div>
+    <h2>미국주식 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <div class="tw"><table class="cards hold" id="tH"></table></div>
     <button class="addrow" id="bAddH" type="button"><i aria-hidden="true"></i>종목 추가</button>
     <div class="note info flat"><b>원화 매입금액</b>은 증권사 앱 잔고의 "매입금액(원)"을 그대로 넣으십시오. 원화 손익과 세금이 이 값 기준입니다. <b>평단(USD)</b>까지 넣으면 손익을 주가 효과와 환율 효과로 나눠 보여줍니다. <b>팔면 세액</b>은 그 종목만 지금 전부 팔 때 올해 세금이 얼마나 늘거나(＋) 줄어드는지(−)입니다.</div>
   </section>
 
   <section class="panel">
+    <h2>국내주식 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <div class="tw"><table class="cards hold" id="tK"></table></div>
+    <button class="addrow" id="bAddK" type="button"><i aria-hidden="true"></i>종목 추가</button>
+  </section>
+
+  <section class="panel">
     <h2>그룹별 비중</h2>
     <div class="pad"><div class="bars" id="barsG"></div></div>
+  </section>
+</div>
+
+<!-- ═══ 와이프 ═══ -->
+<div class="pane" id="p6" role="tabpanel" aria-labelledby="tb-p6">
+  <div class="kpis">
+    <div class="kpi hero"><div class="k">와이프 자산</div><div class="v mut" id="wTot">-</div><div class="s" id="wTotS">&nbsp;</div></div>
+    <div class="kpi"><div class="k">주식 원화손익</div><div class="v mut" id="wGain">-</div><div class="s" id="wGainS">&nbsp;</div></div>
+    <div class="kpi"><div class="k">미국주식 추정 양도세</div><div class="v mut" id="wTax">-</div><div class="s" id="wTaxS">&nbsp;</div></div>
+  </div>
+
+  <section class="panel">
+    <h2>미국주식 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <div class="tw"><table class="cards hold" id="tWH"></table></div>
+    <button class="addrow" id="bAddWH" type="button"><i aria-hidden="true"></i>종목 추가</button>
+  </section>
+
+  <section class="panel">
+    <h2>국내주식 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <div class="tw"><table class="cards hold" id="tWK"></table></div>
+    <button class="addrow" id="bAddWK" type="button"><i aria-hidden="true"></i>종목 추가</button>
+  </section>
+
+  <section class="panel">
+    <h2>청약·기타 <span class="hb"><button class="btn mini edcancel" data-edcancel>취소</button><button class="btn mini edtg" data-edit>편집</button></span></h2>
+    <div class="tw"><table class="cards alist" id="tW"></table></div>
+    <button class="addrow" id="bAddW" type="button"><i aria-hidden="true"></i>자산 추가</button>
+  </section>
+
+  <section class="panel">
+    <h2>양도세 (와이프)</h2>
+    <div class="pad"><div class="row one">
+      <div class="fd"><label for="taxRealizedW">올해 해외주식 실현손익</label><div class="wrapi"><input class="hasunit" id="taxRealizedW" type="text" data-num inputmode="decimal" step="1"><span class="unit">원</span></div>
+        <span class="hint">와이프 증권사 앱 양도소득 조회의 올해 순손익. 기본공제 250만원은 사람마다 따로 적용</span></div>
+    </div></div>
   </section>
 </div>
 
@@ -695,10 +740,10 @@ details[open] > summary::before{content:"▾ "}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/engine.js?v=2.5.0"></script>
-<script src="js/holdings.js?v=2.5.0"></script>
-<script src="js/networth.js?v=2.5.0"></script>
-<script src="js/sync.js?v=2.5.0"></script>
-<script src="js/app.js?v=2.5.0"></script>
+<script src="js/engine.js?v=2.6.0"></script>
+<script src="js/holdings.js?v=2.6.0"></script>
+<script src="js/networth.js?v=2.6.0"></script>
+<script src="js/sync.js?v=2.6.0"></script>
+<script src="js/app.js?v=2.6.0"></script>
 </body>
 </html>

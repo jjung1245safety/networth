@@ -3,7 +3,7 @@
    의존: engine.js · holdings.js · networth.js · sync.js (전역 함수)
    공개 저장소에 올라가는 코드이므로 개인 숫자를 넣지 않는다.
    ══════════════════════════════════════════════════════════════ */
-var APP_VERSION = "2.5.0";
+var APP_VERSION = "2.6.0";
 
 var LABEL = { mtong:"마이너스통장 상환", park:"비상자금 적립", loan:"신용대출 조기상환", invest:"투자 납입" };
 var PRESET = { A:["mtong","park","loan","invest"], B:["park","mtong","loan","invest"],
@@ -88,13 +88,15 @@ function cleanRows(list, keys, fallback){
     if("rate" in o)  o.rate  = fnum(o.rate);
     if("limit" in o) o.limit = fnum(o.limit);
     if("term" in o)  o.term  = fnum(o.term);
+    o.owner = o.owner === "spouse" ? "spouse" : "me";
     return o;
   });
 }
 function cleanHoldings(list){
   return (Array.isArray(list) ? list : []).filter(isPlainObj).map(function(h){
-    return { id: h.id, ticker: String(h.ticker == null ? "" : h.ticker), group: String(h.group == null ? "" : h.group),
-             shares: fnum(h.shares), price: fnum(h.price), avgUSD: fnum(h.avgUSD), costKRW: fnum(h.costKRW) };
+    return { id: h.id, owner: h.owner === "spouse" ? "spouse" : "me", market: h.market === "KR" ? "KR" : "US",
+             ticker: String(h.ticker == null ? "" : h.ticker), group: String(h.group == null ? "" : h.group),
+             shares: fnum(h.shares), price: fnum(h.price), avgUSD: fnum(h.avgUSD), costKRW: fnum(h.costKRW), avgKRW: fnum(h.avgKRW) };
   });
 }
 function uniqueIds(d){
@@ -118,7 +120,7 @@ function hydrate(o){
     debts:    cleanRows(Array.isArray(o.debts)  ? o.debts  : base.debts,  DEBT_KEYS,  "기타부채"),
     holdings: cleanHoldings(o.holdings),
     tax: { year: Math.round(fnum(o.tax && o.tax.year, currentYear())) || currentYear(),
-           realized: fnum(o.tax && o.tax.realized) },
+           realized: fnum(o.tax && o.tax.realized), spouseRealized: fnum(o.tax && o.tax.spouseRealized) },
     snapshots: (Array.isArray(o.snapshots) ? o.snapshots : [])
       .filter(function(x){ return isPlainObj(x) && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(x.ym || "")); })
       .map(function(x){ return { ym: String(x.ym), fx: fnum(x.fx), totalAssets: fnum(x.totalAssets), totalDebts: fnum(x.totalDebts),
@@ -184,98 +186,124 @@ var CELLS = { conv:{}, sub:{}, total:{}, hold:null, holdn:null };
 function optCat(cats, cur){ return cats.map(function(c){ return '<option' + (c.k===cur?' selected':'') + '>' + c.k + '</option>'; }).join(""); }
 function amtLabel(ccy){ return ccy === "USD" ? "금액 (USD)" : "금액 (만원)"; }
 
-function rowsFor(list, cats, kind){
+function ownerIs(x, o){ return (x && x.owner === "spouse" ? "spouse" : "me") === o; }
+function holdSet(owner, market){ return DB.holdings.filter(function(h){ return ownerIs(h, owner) && (h.market === "KR" ? "KR" : "US") === market; }); }
+function myHoldRows(){
+  return [{ key:"meUS", label:"미국주식", list: holdSet("me","US") }, { key:"meKR", label:"국내주식", list: holdSet("me","KR") }];
+}
+function spouseMan(){ return ownerTotals(DB).spouse.assets; }
+function spouseCount(){ return DB.assets.filter(function(x){ return ownerIs(x,"spouse"); }).length + DB.holdings.filter(function(h){ return ownerIs(h,"spouse"); }).length; }
+
+function assetRow(x, cats, kind, isD){
+  var fx = DB.fx, v = toManwon(x.amount, x.ccy, fx), extra = "";
+  if(isD){
+    extra = '<td data-label="금리 (%)"><input class="cellin" type="text" data-num inputmode="decimal" step="0.1" data-k="debts" data-id="' + esc(x.id) + '" data-f="rate" value="' + (x.rate||0) + '" aria-label="금리"></td>';
+    if(x.cat === "마이너스통장")
+      extra += '<td data-label="한도 (만원)"><input class="cellin" type="text" data-num inputmode="decimal" step="100" data-k="debts" data-id="' + esc(x.id) + '" data-f="limit" value="' + (x.limit||0) + '" aria-label="한도"></td>';
+    else if(x.cat === "신용대출" || x.cat === "주택담보대출")
+      extra += '<td data-label="잔여 (개월)"><input class="cellin" type="text" data-num inputmode="numeric" step="1" data-k="debts" data-id="' + esc(x.id) + '" data-f="term" value="' + (x.term||0) + '" aria-label="잔여 개월"></td>';
+    else extra += '<td></td>';
+  }
+  return '<tr>' +
+    '<td class="c-name" data-label="항목"><input class="cellin txt" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="name" value="' + esc(x.name) + '" aria-label="항목명"></td>' +
+    '<td data-label="분류"><select class="cellin" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="cat" aria-label="분류">' + optCat(cats, x.cat) + '</select></td>' +
+    '<td data-label="통화"><select class="cellin" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="ccy" aria-label="통화">' +
+      '<option value="KRW"' + (x.ccy==="KRW"?" selected":"") + '>원화</option>' +
+      '<option value="USD"' + (x.ccy==="USD"?" selected":"") + '>달러</option></select></td>' +
+    '<td data-label="' + amtLabel(x.ccy) + '"><input class="cellin" type="text" data-num inputmode="decimal" step="any" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="amount" value="' + x.amount + '" aria-label="금액"></td>' +
+    extra +
+    '<td class="c-out ' + (isD?"d":"a") + '" data-label="원화 환산 (만원)" data-conv="' + esc(x.id) + '">' + won(v) + '</td>' +
+    '<td class="c-del"><button class="xbtn" data-del="' + kind + '" data-id="' + esc(x.id) + '" aria-label="' + esc(x.name) + ' 삭제">✕</button></td></tr>';
+}
+function roRow(key, labelHtml, note, v, span){
+  return '<tr class="ro"><td class="c-name" colspan="' + (span + 1) + '">' + labelHtml + ' <span class="note-s">· ' + note + '</span></td>' +
+         '<td class="c-out a" data-hold="' + key + '">' + won(v) + '</td><td></td></tr>';
+}
+function subRow(k, v, span){ return '<tr class="sub"><td>' + k + '</td><td colspan="' + span + '"></td><td data-subval="' + k + '">' + won(v) + '</td><td></td></tr>'; }
+
+/* opt: hold(나의 주식 요약 줄), spouse(와이프 합계 줄), totalKey, totLabel, empty */
+function rowsFor(list, cats, kind, opt){
+  opt = opt || {};
   var fx = DB.fx, html = "", grand = 0, isD = (kind === "debts");
   var span = isD ? 5 : 3, cols = isD ? 8 : 6;
-  var hm = isD ? 0 : holdingsManwon(DB.holdings, fx), hn = isD ? 0 : DB.holdings.length;
-
   cats.forEach(function(c){
     var items = list.filter(function(x){ return x.cat === c.k; });
-    var withHold = !isD && c.k === "투자" && hn > 0;
-    if(!items.length && !withHold) return;
-    var sum = withHold ? hm : 0;
-    var body = items.map(function(x){
-      var v = toManwon(x.amount, x.ccy, fx); sum += v;
-      var extra = "";
-      if(isD){
-        extra = '<td data-label="금리 (%)"><input class="cellin" type="text" data-num inputmode="decimal" step="0.1" data-k="debts" data-id="' + esc(x.id) + '" data-f="rate" value="' + (x.rate||0) + '" aria-label="금리"></td>';
-        if(c.k === "마이너스통장")
-          extra += '<td data-label="한도 (만원)"><input class="cellin" type="text" data-num inputmode="decimal" step="100" data-k="debts" data-id="' + esc(x.id) + '" data-f="limit" value="' + (x.limit||0) + '" aria-label="한도"></td>';
-        else if(c.k === "신용대출" || c.k === "주택담보대출")
-          extra += '<td data-label="잔여 (개월)"><input class="cellin" type="text" data-num inputmode="numeric" step="1" data-k="debts" data-id="' + esc(x.id) + '" data-f="term" value="' + (x.term||0) + '" aria-label="잔여 개월"></td>';
-        else extra += '<td></td>';
-      }
-      return '<tr>' +
-        '<td class="c-name" data-label="항목"><input class="cellin txt" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="name" value="' + esc(x.name) + '" aria-label="항목명"></td>' +
-        '<td data-label="분류"><select class="cellin" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="cat" aria-label="분류">' + optCat(cats, x.cat) + '</select></td>' +
-        '<td data-label="통화"><select class="cellin" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="ccy" aria-label="통화">' +
-          '<option value="KRW"' + (x.ccy==="KRW"?" selected":"") + '>원화</option>' +
-          '<option value="USD"' + (x.ccy==="USD"?" selected":"") + '>달러</option></select></td>' +
-        '<td data-label="' + amtLabel(x.ccy) + '"><input class="cellin" type="text" data-num inputmode="decimal" step="any" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="amount" value="' + x.amount + '" aria-label="금액"></td>' +
-        extra +
-        '<td class="c-out ' + (isD?"d":"a") + '" data-label="원화 환산 (만원)" data-conv="' + esc(x.id) + '">' + won(v) + '</td>' +
-        '<td class="c-del"><button class="xbtn" data-del="' + kind + '" data-id="' + esc(x.id) + '" aria-label="' + esc(x.name) + ' 삭제">✕</button></td></tr>';
-    }).join("");
-    if(withHold){
-      body += '<tr class="ro"><td class="c-name" colspan="' + (span + 1) + '">해외주식 <span data-holdn>' + hn + '</span>종목 ' +
-              '<span class="note-s">· 주식 탭에서 편집</span></td>' +
-              '<td class="c-out a" data-hold>' + won(hm) + '</td><td></td></tr>';
-    }
+    var hs = (c.k === "투자" && opt.hold) ? opt.hold.filter(function(r){ return r.list.length; }) : [];
+    if(!items.length && !hs.length) return;
+    var sum = 0;
+    var body = items.map(function(x){ sum += toManwon(x.amount, x.ccy, fx); return assetRow(x, cats, kind, isD); }).join("");
+    hs.forEach(function(r){
+      var v = holdingsManwon(r.list, fx); sum += v;
+      body += roRow(r.key, r.label + ' <span data-holdn="' + r.key + '">' + r.list.length + '</span>종목', "주식 탭에서 편집", v, span);
+    });
     grand += sum;
-    html += '<tr class="sub"><td>' + c.k + '</td><td colspan="' + span + '"></td>' +
-            '<td data-subval="' + c.k + '">' + won(sum) + '</td><td></td></tr>' + body;
+    html += subRow(c.k, sum, span) + body;
   });
-  if(!html) html = '<tr><td colspan="' + cols + '" class="empty">항목이 없습니다. 편집 → 추가</td></tr>';
-  html += '<tr class="tot"><td>' + (isD?"총부채":"총자산") + '</td><td colspan="' + span + '"></td>' +
-          '<td class="' + (isD?"d":"a") + '" data-total="' + kind + '">' + won(grand) + '</td><td></td></tr>';
+  if(opt.spouse && spouseCount()){
+    var sv = spouseMan(); grand += sv;
+    html += subRow("와이프", sv, span) + roRow("spouse", "와이프 자산", "와이프 탭에서 편집", sv, span);
+  }
+  if(!html) html = '<tr><td colspan="' + cols + '" class="empty">' + (opt.empty || "항목이 없습니다. 편집 → 추가") + '</td></tr>';
+  html += '<tr class="tot"><td>' + (opt.totLabel || (isD?"총부채":"총자산")) + '</td><td colspan="' + span + '"></td>' +
+          '<td class="' + (isD?"d":"a") + '" data-total="' + (opt.totalKey || kind) + '">' + won(grand) + '</td><td></td></tr>';
   var head = isD
     ? '<thead><tr><th>항목</th><th>분류</th><th>통화</th><th>입력 금액</th><th>금리 %</th><th>한도 · 잔여</th><th>원화 환산 (만원)</th><th></th></tr></thead>'
     : '<thead><tr><th>항목</th><th>분류</th><th>통화</th><th>입력 금액</th><th>원화 환산 (만원)</th><th></th></tr></thead>';
   return head + '<tbody>' + html + '</tbody>';
 }
 
+var SHEETS = ["tA","tD","tW"];
 function buildCellCache(){
-  CELLS = { conv:{}, sub:{}, total:{}, hold:null, holdn:null };
-  ["tA","tD"].forEach(function(tid){
-    var root = $(tid);
+  CELLS = { conv:{}, sub:{}, total:{}, hold:{}, holdn:{} };
+  SHEETS.forEach(function(tid){
+    var root = $(tid); if(!root) return;
     root.querySelectorAll("[data-conv]").forEach(function(el){ CELLS.conv[el.getAttribute("data-conv")] = el; });
     root.querySelectorAll("[data-subval]").forEach(function(el){ CELLS.sub[tid + "|" + el.getAttribute("data-subval")] = el; });
     root.querySelectorAll("[data-total]").forEach(function(el){ CELLS.total[el.getAttribute("data-total")] = el; });
+    root.querySelectorAll("[data-hold]").forEach(function(el){ CELLS.hold[el.getAttribute("data-hold")] = el; });
+    root.querySelectorAll("[data-holdn]").forEach(function(el){ CELLS.holdn[el.getAttribute("data-holdn")] = el; });
   });
-  CELLS.hold = $("tA").querySelector("[data-hold]");
-  CELLS.holdn = $("tA").querySelector("[data-holdn]");
 }
 
+function sheetSets(){
+  return [
+    { tid:"tA", kind:"assets", list: DB.assets.filter(function(x){ return ownerIs(x,"me"); }), cats: ASSET_CATS,
+      opt:{ hold: myHoldRows(), spouse: true, totLabel: "총자산 (가족)" } },
+    { tid:"tD", kind:"debts",  list: DB.debts, cats: DEBT_CATS, opt:{} },
+    { tid:"tW", kind:"assets", list: DB.assets.filter(function(x){ return ownerIs(x,"spouse"); }), cats: ASSET_CATS,
+      opt:{ totalKey: "assetsW", totLabel: "청약·기타 합계", empty: "청약통장 등은 편집 → 추가" } }
+  ];
+}
 function renderSheet(){
   var fixed = hydrate(serialize());                 // 어떤 경로로 바뀌었든 렌더 직전 정규화
   DB.assets = fixed.assets; DB.debts = fixed.debts; DB.holdings = fixed.holdings;
-  $("tA").innerHTML = rowsFor(DB.assets, ASSET_CATS, "assets");
-  $("tD").innerHTML = rowsFor(DB.debts,  DEBT_CATS,  "debts");
+  sheetSets().forEach(function(s){ if($(s.tid)) $(s.tid).innerHTML = rowsFor(s.list, s.cats, s.kind, s.opt); });
   buildCellCache();
-  renderKpi();
+  renderKpi(); renderWifeKpi();
   dirty.p3 = dirty.p4 = true;
 }
 
 /* 값만 갱신 — 입력 중에는 이 경로. DOM을 갈아엎지 않아 포커스 유지 */
 function refreshDerived(){
   var fx = DB.fx;
-  [["assets", DB.assets, ASSET_CATS, "tA"], ["debts", DB.debts, DEBT_CATS, "tD"]].forEach(function(p){
-    var kind = p[0], list = p[1], cats = p[2], tid = p[3], grand = 0, sums = {};
-    list.forEach(function(x){
+  sheetSets().forEach(function(p){
+    var sums = {}, grand = 0;
+    p.list.forEach(function(x){
       var v = toManwon(x.amount, x.ccy, fx);
       sums[x.cat] = (sums[x.cat] || 0) + v; grand += v;
       var cell = CELLS.conv[x.id]; if(cell) cell.textContent = won(v);
     });
-    if(kind === "assets" && DB.holdings.length){
-      var hm = holdingsManwon(DB.holdings, fx);
-      sums["투자"] = (sums["투자"] || 0) + hm; grand += hm;
-      if(CELLS.hold) CELLS.hold.textContent = won(hm);
-      if(CELLS.holdn) CELLS.holdn.textContent = DB.holdings.length;
-    }
-    cats.forEach(function(c){ var sc = CELLS.sub[tid + "|" + c.k]; if(sc) sc.textContent = won(sums[c.k] || 0); });
-    var tc = CELLS.total[kind]; if(tc) tc.textContent = won(grand);
+    (p.opt.hold || []).forEach(function(r){
+      var v = holdingsManwon(r.list, fx);
+      sums["투자"] = (sums["투자"] || 0) + v; grand += v;
+      if(CELLS.hold[r.key]) CELLS.hold[r.key].textContent = won(v);
+      if(CELLS.holdn[r.key]) CELLS.holdn[r.key].textContent = r.list.length;
+    });
+    if(p.opt.spouse && spouseCount()){ var sv = spouseMan(); sums["와이프"] = sv; grand += sv; if(CELLS.hold.spouse) CELLS.hold.spouse.textContent = won(sv); }
+    Object.keys(sums).forEach(function(k){ var sc = CELLS.sub[p.tid + "|" + k]; if(sc) sc.textContent = won(sums[k]); });
+    var tc = CELLS.total[p.opt.totalKey || p.kind]; if(tc) tc.textContent = won(grand);
   });
-  renderKpi();
+  renderKpi(); renderWifeKpi();
   dirty.p3 = dirty.p4 = true;
 }
 
@@ -283,7 +311,10 @@ function renderKpi(){
   var t = totals(DB), m = metrics(DB, DB.monthlyExpense);
   $("kNet").innerHTML = won(t.net) + '<small>만원</small>';
   $("kNet").className = "v " + (t.net < 0 ? "debt" : "mut");
-  $("kNetS").textContent = ymKo(DB.asOf) + " 기준 · 환율 " + (DB.fx ? DB.fx.toLocaleString("ko-KR") + "원" : "미입력");
+  var ot = ownerTotals(DB);
+  $("kNetS").textContent = spouseCount()
+    ? (ymKo(DB.asOf) + " 기준 · 나 " + won(ot.me.net) + " · 와이프 " + won(ot.spouse.net))
+    : (ymKo(DB.asOf) + " 기준 · 환율 " + (DB.fx ? DB.fx.toLocaleString("ko-KR") + "원" : "미입력"));
   $("kAst").innerHTML = won(t.totalAssets) + '<small>만원</small>';
   $("kAstS").textContent = "현금성 " + won(m.cash) + " · 투자 " + won(m.invest);
   $("kDbt").innerHTML = won(t.totalDebts) + '<small>만원</small>';
@@ -297,7 +328,7 @@ function renderKpi(){
   $("kLiqS").textContent = m.liquidMonths == null ? "월 고정지출 입력 필요" : ("현금성 " + won(m.cash) + " ÷ 월 " + won(DB.monthlyExpense));
   $("kUsd").textContent = pct(m.usdShare);
   $("kUsdS").textContent = won(m.usdAmount) + "만원이 달러 자산";
-  var needFx = !(DB.fx > 0) && (DB.holdings.length || DB.assets.some(function(x){ return x.ccy === "USD" && x.amount; }));
+  var needFx = !(DB.fx > 0) && (DB.holdings.some(function(h){ return h.market !== "KR"; }) || DB.assets.some(function(x){ return x.ccy === "USD" && x.amount; }));
   $("fxWarn").style.display = needFx ? "block" : "none";
 }
 
@@ -306,36 +337,55 @@ function renderKpi(){
    ══════════════════════════════════════════ */
 var HC = {};      // 종목 파생 셀 캐시: id → { field: el }
 
+var HOLD_TABLES = [
+  { tid:"tH",  owner:"me",     market:"US" }, { tid:"tK",  owner:"me",     market:"KR" },
+  { tid:"tWH", owner:"spouse", market:"US" }, { tid:"tWK", owner:"spouse", market:"KR" }
+];
+function holdRow(h){
+  var kr = h.market === "KR";
+  function inp(f, label, mode, step, cls){
+    return '<td data-label="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '><input class="cellin' + (mode !== "num" ? " txt" : "") + '" ' +
+      (mode === "code" ? 'type="text" autocapitalize="characters" spellcheck="false"' : mode === "name" ? 'type="text" spellcheck="false"' : 'type="text" data-num inputmode="decimal" step="' + step + '"') +
+      (f === "group" ? ' list="grpList"' : '') +
+      ' data-k="holdings" data-id="' + esc(h.id) + '" data-f="' + f + '" value="' + esc(h[f]) + '" aria-label="' + label + '"></td>';
+  }
+  function out(f, label, cls){ return '<td class="c-out' + (cls ? " " + cls : "") + '" data-label="' + label + '" data-hv="' + esc(h.id) + '|' + f + '"></td>'; }
+  var cells = kr
+    ? inp("ticker", "종목", "name", "", "c-name") + inp("group", "그룹", "name", "", "c-grp") +
+      inp("shares", "수량", "num", "any") + inp("price", "현재가 (원)", "num", "1") + inp("avgKRW", "평단 (원)", "num", "1") +
+      out("val", "평가 (만원)", "c-hide") + out("gain", "원화손익 (만원)", "c-hide") + out("pct", "수익률", "c-hide") + out("w", "비중", "c-hide")
+    : inp("ticker", "종목", "code", "", "c-name") + inp("group", "그룹", "name", "", "c-grp") +
+      inp("shares", "수량", "num", "any") + inp("price", "현재가 $", "num", "0.01") +
+      inp("avgUSD", "평단 $ (선택)", "num", "0.01") + inp("costKRW", "원화 매입금액 (원)", "num", "1", "c-wide") +
+      out("val", "평가 (만원)", "c-hide") + out("gain", "원화손익 (만원)", "c-hide") + out("pct", "수익률", "c-hide") +
+      out("split", "주가 · 환율 효과 (만원)", "c-wide c-hide") + out("w", "비중", "c-hide") + out("mtax", "지금 팔면 세액", "c-tax c-hide");
+  return '<tr data-hrow="' + esc(h.id) + '"' + (fnum(h.shares) > 0 ? '' : ' class="hz"') + '>' + cells +
+    '<td class="c-del"><button class="xbtn" data-del="holdings" data-id="' + esc(h.id) + '" aria-label="' + esc(h.ticker || "종목") + ' 삭제">✕</button></td></tr>';
+}
 function renderHoldings(){
   var groupsSeen = {};
   DB.holdings.forEach(function(h){ if(h.group) groupsSeen[h.group] = 1; });
   var dl = '<datalist id="grpList">' + Object.keys(groupsSeen).map(function(g){ return '<option value="' + esc(g) + '">'; }).join("") + '</datalist>';
-  var head = '<thead><tr><th>종목</th><th>그룹</th><th>수량</th><th>현재가 $</th><th>평단 $</th><th>원화 매입금액 (원)</th>' +
-             '<th>평가 (만원)</th><th>원화손익 (만원)</th><th>수익률</th><th>주가 · 환율 효과 (만원)</th><th>비중</th><th>지금 팔면 세액</th><th></th></tr></thead>';
-  var rows = DB.holdings.map(function(h){
-    function inp(f, label, mode, step, cls){
-      return '<td data-label="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '><input class="cellin' + (mode === "text" ? " txt" : "") + '" ' +
-        (mode === "text" ? 'type="text" autocapitalize="characters" spellcheck="false"' : 'type="text" data-num inputmode="decimal" step="' + step + '"') +
-        (f === "group" ? ' list="grpList"' : '') +
-        ' data-k="holdings" data-id="' + esc(h.id) + '" data-f="' + f + '" value="' + esc(h[f]) + '" aria-label="' + label + '"></td>';
-    }
-    function out(f, label, cls){ return '<td class="c-out' + (cls ? " " + cls : "") + '" data-label="' + label + '" data-hv="' + esc(h.id) + '|' + f + '"></td>'; }
-    return '<tr data-hrow="' + esc(h.id) + '"' + (fnum(h.shares) > 0 ? '' : ' class="hz"') + '>' +
-      inp("ticker", "종목", "text", "", "c-name") + inp("group", "그룹", "text", "", "c-grp") +
-      inp("shares", "수량", "num", "any") + inp("price", "현재가 $", "num", "0.01") +
-      inp("avgUSD", "평단 $ (선택)", "num", "0.01") + inp("costKRW", "원화 매입금액 (원)", "num", "1", "c-wide") +
-      out("val", "평가 (만원)", "c-hide") + out("gain", "원화손익 (만원)", "c-hide") + out("pct", "수익률", "c-hide") +
-      out("split", "주가 · 환율 효과 (만원)", "c-wide c-hide") + out("w", "비중", "c-hide") + out("mtax", "지금 팔면 세액", "c-tax c-hide") +
-      '<td class="c-del"><button class="xbtn" data-del="holdings" data-id="' + esc(h.id) + '" aria-label="' + esc(h.ticker || "종목") + ' 삭제">✕</button></td></tr>';
-  }).join("");
-  if(!rows) rows = '<tr><td colspan="13" class="empty">종목이 없습니다. 편집 → 종목 추가</td></tr>';
-  $("tH").innerHTML = head + '<tbody>' + rows + '</tbody>';
+  HOLD_TABLES.forEach(function(T){
+    var el = $(T.tid); if(!el) return;
+    var kr = T.market === "KR";
+    var head = kr
+      ? '<thead><tr><th>종목</th><th>그룹</th><th>수량</th><th>현재가 (원)</th><th>평단 (원)</th><th>평가 (만원)</th><th>원화손익 (만원)</th><th>수익률</th><th>비중</th><th></th></tr></thead>'
+      : '<thead><tr><th>종목</th><th>그룹</th><th>수량</th><th>현재가 $</th><th>평단 $</th><th>원화 매입금액 (원)</th>' +
+        '<th>평가 (만원)</th><th>원화손익 (만원)</th><th>수익률</th><th>주가 · 환율 효과 (만원)</th><th>비중</th><th>지금 팔면 세액</th><th></th></tr></thead>';
+    var rows = holdSet(T.owner, T.market).map(holdRow).join("");
+    if(!rows) rows = '<tr><td colspan="13" class="empty">종목이 없습니다. 편집 → 종목 추가</td></tr>';
+    el.innerHTML = head + '<tbody>' + rows + '</tbody>';
+  });
   if(!$("grpList")) document.body.insertAdjacentHTML("beforeend", dl);
   else $("grpList").outerHTML = dl;
   HC = {};
-  $("tH").querySelectorAll("[data-hv]").forEach(function(el){
-    var p = el.getAttribute("data-hv").split("|");
-    (HC[p[0]] = HC[p[0]] || {})[p[1]] = el;
+  HOLD_TABLES.forEach(function(T){
+    var el = $(T.tid); if(!el) return;
+    el.querySelectorAll("[data-hv]").forEach(function(c){
+      var p = c.getAttribute("data-hv").split("|");
+      (HC[p[0]] = HC[p[0]] || {})[p[1]] = c;
+    });
   });
   refreshHoldings();
 }
@@ -348,42 +398,49 @@ function colorOf(el, v, invert){
 }
 
 function refreshHoldings(){
-  var fx = DB.fx, realized = DB.tax.realized;
-  var w = weights(DB.holdings, fx), wm = {};
-  w.items.forEach(function(x){ wm[x.id] = x; });
-  var fxSum = 0, priceSum = 0, nDec = 0;
-  DB.holdings.forEach(function(h){
-    var c = HC[h.id]; if(!c) return;
-    var row = c.val.parentNode; if(row) row.classList.toggle("hz", !(fnum(h.shares) > 0));
-    var val = valueKRW(h, fx), g = gainKRW(h, fx), gp = gainPct(h, fx), d = decompose(h, fx);
-    var mt = marginalTax(realized, g), wi = wm[h.id] || { pct:0, small:false };
-    c.val.textContent = man1(val);
-    c.gain.textContent = man1s(g); colorOf(c.gain, g / 1000);
-    c.pct.textContent = gp == null ? "-" : (gp > 0 ? "+" : "") + gp.toFixed(1) + "%"; colorOf(c.pct, gp == null ? 0 : gp * 10);
-    if(d){
-      fxSum += d.fx; priceSum += d.price; nDec++;
-      c.split.innerHTML = '주가 ' + man1s(d.price) + ' · 환율 ' + man1s(d.fx) +
-        ((d.price > 0 && g < 0) ? '<span class="tag fxl">환율로 원화 손실</span>' : '');
-    }else c.split.textContent = "평단 입력 시 표시";
-    c.w.innerHTML = pct(wi.pct) + (wi.small ? '<span class="tag small">5%↓</span>' : '');
-    c.mtax.textContent = Math.round(mt) === 0 ? "0원" : fwons(mt); colorOf(c.mtax, mt, true);
+  var fx = DB.fx;
+  ["me","spouse"].forEach(function(o){
+    var mine = DB.holdings.filter(function(h){ return ownerIs(h, o); });
+    var realized = o === "me" ? DB.tax.realized : DB.tax.spouseRealized;
+    var w = weights(mine, fx), wm = {};
+    w.items.forEach(function(x){ wm[x.id] = x; });
+    mine.forEach(function(h){
+      var c = HC[h.id]; if(!c) return;
+      var row = c.val.parentNode; if(row) row.classList.toggle("hz", !(fnum(h.shares) > 0));
+      var val = valueKRW(h, fx), g = gainKRW(h, fx), gp = gainPct(h, fx), wi = wm[h.id] || { pct:0, small:false };
+      c.val.textContent = man1(val);
+      c.gain.textContent = man1s(g); colorOf(c.gain, g / 1000);
+      c.pct.textContent = gp == null ? "-" : (gp > 0 ? "+" : "") + gp.toFixed(1) + "%"; colorOf(c.pct, gp == null ? 0 : gp * 10);
+      c.w.innerHTML = pct(wi.pct) + (wi.small ? '<span class="tag small">5%↓</span>' : '');
+      if(c.split){
+        var d = decompose(h, fx);
+        if(d) c.split.innerHTML = '주가 ' + man1s(d.price) + ' · 환율 ' + man1s(d.fx) + ((d.price > 0 && g < 0) ? '<span class="tag fxl">환율로 원화 손실</span>' : '');
+        else c.split.textContent = "평단 입력 시 표시";
+      }
+      if(c.mtax){ var mt = marginalTax(realized, g); c.mtax.textContent = Math.round(mt) === 0 ? "0원" : fwons(mt); colorOf(c.mtax, mt, true); }
+    });
   });
 
-  var s = summary(DB.holdings, fx);
+  /* 주식 탭 — 나 */
+  var meAll = DB.holdings.filter(function(h){ return ownerIs(h,"me"); });
+  var meUS = meAll.filter(function(h){ return h.market !== "KR"; }), meKR = meAll.filter(function(h){ return h.market === "KR"; });
+  var s = summary(meAll, fx), sUS = summary(meUS, fx);
+  var fxSum = 0, priceSum = 0, nDec = 0;
+  meUS.forEach(function(h){ var d = decompose(h, fx); if(d){ fxSum += d.fx; priceSum += d.price; nDec++; } });
   $("hVal").innerHTML = won(s.valueKRW / 10000) + '<small>만원</small>';
-  $("hValS").textContent = DB.holdings.length + "종목 · 매입 " + won(s.costKRW / 10000) + "만원" + (fx ? " · 환율 " + fx.toLocaleString("ko-KR") : " · 환율 미입력");
+  $("hValS").textContent = "미국 " + meUS.length + " · 국내 " + meKR.length + "종목 · 매입 " + won(s.costKRW / 10000) + "만원" + (meUS.length ? (fx ? " · 환율 " + fx.toLocaleString("ko-KR") : " · 환율 미입력") : "");
   $("hGain").innerHTML = man1s(s.gainKRW) + '<small>만원</small>'; colorOf($("hGain"), s.gainKRW / 1000);
   $("hGainS").textContent = "이익 " + man1s(s.gainOnly) + " · 손실 " + man1(s.lossOnly) + " (만원)";
   $("hFx").innerHTML = nDec ? (man1s(fxSum) + '<small>만원</small>') : "-";
   if(nDec) colorOf($("hFx"), fxSum / 1000);
-  $("hFxS").textContent = nDec ? ("주가 효과 " + man1s(priceSum) + "만원 · 평단 입력 " + nDec + "종목") : "평단(USD)을 넣은 종목만 계산";
+  $("hFxS").textContent = nDec ? ("미국주식 주가 효과 " + man1s(priceSum) + "만원") : "미국주식 평단(USD) 입력 종목만 계산";
 
-  var b = budget(realized), all = taxOn(realized + s.gainKRW);
+  var realized = DB.tax.realized, b = budget(realized), all = taxOn(realized + sUS.gainKRW);
   $("taxYearLbl").textContent = DB.tax.year + "년";
   $("tUsed").textContent = pct(b.usedPct, 0);
   $("tRoom").textContent = fwon(b.room);
   $("tTax").textContent = fwon(b.tax); colorOf($("tTax"), b.tax, true);
-  $("tAll").textContent = fwon(all) + (s.gainKRW ? " (보유 손익 " + man1s(s.gainKRW) + "만원 포함)" : "");
+  $("tAll").textContent = fwon(all) + (sUS.gainKRW ? " (미국주식 보유 손익 " + man1s(sUS.gainKRW) + "만원 포함)" : "");
   var m = $("taxMeter"); m.firstElementChild.style.width = b.usedPct.toFixed(1) + "%"; m.classList.toggle("full", b.usedPct >= 100);
 
   var yn = $("yearNote"), cy = currentYear();
@@ -393,11 +450,29 @@ function refreshHoldings(){
                    '<div class="act"><button class="btn mini" id="bTaxReset">' + cy + '년으로 초기화</button></div>';
   }else yn.style.display = "none";
 
-  var g = groups(DB.holdings, fx);
+  var g = groups(meAll, fx);
   $("barsG").innerHTML = g.length && s.valueKRW > 0 ? g.map(function(x, i){
     return '<div class="bar"><div class="bl"><b>' + esc(x.group) + '</b><span>' + man1(x.value) + '만원 · ' + x.pct.toFixed(1) + '%</span></div>' +
            '<div class="bt"><div class="bf" style="width:' + x.pct.toFixed(2) + '%;background:' + GROUP_COLORS[i % GROUP_COLORS.length] + '"></div></div></div>';
   }).join("") : '<div class="empty">종목에 그룹(예: 반도체, 지수, 금융)을 적으면 묶어서 비중을 보여줍니다.</div>';
+  renderWifeKpi();
+}
+
+/* 와이프 탭 요약 */
+function renderWifeKpi(){
+  if(!$("wTot")) return;
+  var fx = DB.fx;
+  var us = holdSet("spouse","US"), kr = holdSet("spouse","KR");
+  var other = DB.assets.filter(function(x){ return ownerIs(x,"spouse"); }).reduce(function(s,x){ return s + toManwon(x.amount, x.ccy, fx); }, 0);
+  var vUS = holdingsManwon(us, fx), vKR = holdingsManwon(kr, fx);
+  $("wTot").innerHTML = won(vUS + vKR + other) + '<small>만원</small>';
+  $("wTotS").textContent = "미국 " + won(vUS) + " · 국내 " + won(vKR) + " · 청약·기타 " + won(other);
+  var s = summary(us.concat(kr), fx);
+  $("wGain").innerHTML = man1s(s.gainKRW) + '<small>만원</small>'; colorOf($("wGain"), s.gainKRW / 1000);
+  $("wGainS").textContent = "매입 " + won(s.costKRW / 10000) + "만원 · 이익 " + man1s(s.gainOnly) + " · 손실 " + man1(s.lossOnly);
+  var b = budget(DB.tax.spouseRealized);
+  $("wTax").textContent = fwon(b.tax); colorOf($("wTax"), b.tax, true);
+  $("wTaxS").textContent = "공제 사용 " + pct(b.usedPct, 0) + " · 비과세 여유 " + fwon(b.room);
 }
 
 /* ══════════════════════════════════════════
@@ -945,21 +1020,30 @@ function bindTable(tid){
     toast(((it && (it.name || it.ticker)) || "항목") + " 삭제됨");
   });
 }
-bindTable("tA"); bindTable("tD"); bindTable("tH");
+["tA","tD","tW","tH","tK","tWH","tWK"].forEach(bindTable);
 
-$("bAddA").onclick = function(){ var it = { id:uid("a"), cat:"현금성", name:"새 자산", ccy:"KRW", amount:0 }; DB.assets.push(it); renderSheet(); refocus(it.id, "name"); };
-$("bAddD").onclick = function(){ var it = { id:uid("d"), cat:"신용대출", name:"새 부채", ccy:"KRW", amount:0, rate:0, term:0 }; DB.debts.push(it); renderSheet(); refocus(it.id, "name"); };
-$("bAddH").onclick = function(){ var it = { id:uid("h"), ticker:"", group:"", shares:0, price:0, avgUSD:0, costKRW:0 }; DB.holdings.push(it); renderHoldings(); renderSheet(); refocus(it.id, "ticker"); };
+function addHolding(owner, market){
+  var it = { id:uid("h"), owner:owner, market:market, ticker:"", group:"", shares:0, price:0, avgUSD:0, costKRW:0, avgKRW:0 };
+  DB.holdings.push(it); renderHoldings(); renderSheet(); refocus(it.id, "ticker");
+}
+$("bAddA").onclick = function(){ var it = { id:uid("a"), owner:"me", cat:"현금성", name:"새 자산", ccy:"KRW", amount:0 }; DB.assets.push(it); renderSheet(); refocus(it.id, "name"); };
+$("bAddD").onclick = function(){ var it = { id:uid("d"), owner:"me", cat:"신용대출", name:"새 부채", ccy:"KRW", amount:0, rate:0, term:0 }; DB.debts.push(it); renderSheet(); refocus(it.id, "name"); };
+$("bAddW").onclick = function(){ var it = { id:uid("a"), owner:"spouse", cat:"기타자산", name:"청약통장", ccy:"KRW", amount:0 }; DB.assets.push(it); renderSheet(); refocus(it.id, "name"); };
+$("bAddH").onclick  = function(){ addHolding("me", "US"); };
+$("bAddK").onclick  = function(){ addHolding("me", "KR"); };
+$("bAddWH").onclick = function(){ addHolding("spouse", "US"); };
+$("bAddWK").onclick = function(){ addHolding("spouse", "KR"); };
 
-["taxRealized","taxYear"].forEach(function(id){
+["taxRealized","taxYear","taxRealizedW"].forEach(function(id){
   $(id).addEventListener("input", function(){
     if(id === "taxRealized") DB.tax.realized = fnum(this.value);
+    else if(id === "taxRealizedW") DB.tax.spouseRealized = fnum(this.value);
     else { var y = Math.round(fnum(this.value)); if(y >= 2000 && y <= 2100) DB.tax.year = y; else return; }
     refreshHoldings();
   });
 });
 $("p2").addEventListener("click", function(e){
-  if(e.target && e.target.id === "bTaxReset"){ DB.tax = { year: currentYear(), realized: 0 }; $("taxYear").value = DB.tax.year; $("taxRealized").value = 0; refreshHoldings(); toast(DB.tax.year + "년 기준으로 초기화했습니다."); }
+  if(e.target && e.target.id === "bTaxReset"){ DB.tax = { year: currentYear(), realized: 0, spouseRealized: 0 }; $("taxYear").value = DB.tax.year; $("taxRealized").value = 0; refreshHoldings(); toast(DB.tax.year + "년 기준으로 초기화했습니다."); }
 });
 
 function takeSnapshot(){
@@ -1007,7 +1091,7 @@ $("bPull").onclick = pullFromSheet;
    ══════════════════════════════════════════ */
 function renderAll(){
   $("asOf").value = DB.asOf; $("fx").value = DB.fx; $("fx2").value = DB.fx; $("mExp").value = DB.monthlyExpense;
-  $("taxYear").value = DB.tax.year; $("taxRealized").value = DB.tax.realized;
+  $("taxYear").value = DB.tax.year; $("taxRealized").value = DB.tax.realized; $("taxRealizedW").value = DB.tax.spouseRealized;
   renderSheet(); renderHoldings(); fillSim(); renderSim();
   var active = document.querySelector(".pane.on");
   showPane(active ? active.id : "p1");
@@ -1060,8 +1144,19 @@ fmtNums(); setInterval(fmtNums, 400);
 
 
 /* ── 묶음별 보기 / 편집: 편집 중 변경은 '저장'을 눌러야 기기·저장소에 반영, '취소'는 편집 전으로 되돌림 ── */
-var EDIT_SNAP = {};                                        // 표 id → 편집 시작 시점 사본
-function panelKey(panel){ return panel.querySelector("#tA") ? "assets" : panel.querySelector("#tD") ? "debts" : panel.querySelector("#tH") ? "holdings" : null; }
+var EDIT_SNAP = {};                                        // 묶음 → 편집 시작 시점 사본
+var PANEL_SCOPE = { tA:["assets","me"], tD:["debts",null], tW:["assets","spouse"],
+                    tH:["holdings","me","US"], tK:["holdings","me","KR"], tWH:["holdings","spouse","US"], tWK:["holdings","spouse","KR"] };
+function panelScope(panel){
+  for(var tid in PANEL_SCOPE){ if(panel.querySelector("#" + tid)) return { tid: tid, key: PANEL_SCOPE[tid][0], owner: PANEL_SCOPE[tid][1], market: PANEL_SCOPE[tid][2] }; }
+  return null;
+}
+function inScope(sc, x){
+  if(sc.owner && !ownerIs(x, sc.owner)) return false;
+  if(sc.market && (x.market === "KR" ? "KR" : "US") !== sc.market) return false;
+  return true;
+}
+function scopeItems(sc){ return DB[sc.key].filter(function(x){ return inScope(sc, x); }); }
 function isEditing(){ return !!document.querySelector(".panel.editing"); }
 function setEditing(panel, on){
   panel.classList.toggle("editing", on);
@@ -1075,24 +1170,26 @@ function closeAllEditing(){
 document.addEventListener("click", function(e){
   var t = e.target.closest && e.target.closest("[data-edit],[data-edcancel]"); if(!t) return;
   var panel = t.closest(".panel"); if(!panel) return;
-  var key = panelKey(panel); if(!key) return;
+  var sc = panelScope(panel); if(!sc) return;
   if(document.activeElement && panel.contains(document.activeElement)) try{ document.activeElement.blur(); }catch(x){}
   if(t.hasAttribute("data-edcancel")){                     // 취소: 편집 전으로
-    if(EDIT_SNAP[key]){ DB[key] = JSON.parse(EDIT_SNAP[key]); delete EDIT_SNAP[key]; }
+    if(EDIT_SNAP[sc.tid] != null){
+      DB[sc.key] = DB[sc.key].filter(function(x){ return !inScope(sc, x); }).concat(JSON.parse(EDIT_SNAP[sc.tid]));
+      delete EDIT_SNAP[sc.tid];
+    }
     setEditing(panel, false);
-    if(key === "holdings") renderHoldings();
-    renderSheet(); refreshDerived(); dirty.p3 = dirty.p4 = true;
+    renderHoldings(); renderSheet(); refreshDerived(); dirty.p3 = dirty.p4 = true;
     toast("편집을 취소했습니다.");
     persistNow();
     return;
   }
   if(!panel.classList.contains("editing")){                // 편집 시작
-    EDIT_SNAP[key] = JSON.stringify(DB[key]);
+    EDIT_SNAP[sc.tid] = JSON.stringify(scopeItems(sc));
     setEditing(panel, true);
     return;
   }
-  var changed = EDIT_SNAP[key] !== JSON.stringify(DB[key]);  // 저장
-  delete EDIT_SNAP[key];
+  var changed = EDIT_SNAP[sc.tid] !== JSON.stringify(scopeItems(sc));  // 저장
+  delete EDIT_SNAP[sc.tid];
   setEditing(panel, false);
   persistNow();
   toast(changed ? "저장했습니다." : "바뀐 내용이 없습니다.");

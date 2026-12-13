@@ -1,5 +1,5 @@
 /* 오프라인 실행용 서비스워커 — 앱 파일만 캐시하고, GitHub API 요청은 건드리지 않는다 */
-const V = "2.5.0";
+const V = "2.6.0";
 const CACHE = "networth-" + V;
 const SHELL = ["./", "index.html", "manifest.webmanifest",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
