@@ -3,7 +3,7 @@
    의존: engine.js · holdings.js · networth.js · sync.js (전역 함수)
    공개 저장소에 올라가는 코드이므로 개인 숫자를 넣지 않는다.
    ══════════════════════════════════════════════════════════════ */
-var APP_VERSION = "2.0.0";
+var APP_VERSION = "2.1.0";
 
 var LABEL = { mtong:"마이너스통장 상환", park:"비상자금 적립", loan:"신용대출 조기상환", invest:"투자 납입" };
 var PRESET = { A:["mtong","park","loan","invest"], B:["park","mtong","loan","invest"],
@@ -209,8 +209,8 @@ function rowsFor(list, cats, kind){
         '<td class="c-name" data-label="항목"><input class="cellin txt" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="name" value="' + esc(x.name) + '" aria-label="항목명"></td>' +
         '<td data-label="분류"><select class="cellin" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="cat" aria-label="분류">' + optCat(cats, x.cat) + '</select></td>' +
         '<td data-label="통화"><select class="cellin" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="ccy" aria-label="통화">' +
-          '<option value="KRW"' + (x.ccy==="KRW"?" selected":"") + '>KRW (만원)</option>' +
-          '<option value="USD"' + (x.ccy==="USD"?" selected":"") + '>USD</option></select></td>' +
+          '<option value="KRW"' + (x.ccy==="KRW"?" selected":"") + '>원화</option>' +
+          '<option value="USD"' + (x.ccy==="USD"?" selected":"") + '>달러</option></select></td>' +
         '<td data-label="' + amtLabel(x.ccy) + '"><input class="cellin" type="number" inputmode="decimal" step="any" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="amount" value="' + x.amount + '" aria-label="금액"></td>' +
         extra +
         '<td class="c-out ' + (isD?"d":"a") + '" data-label="원화 환산 (만원)" data-conv="' + esc(x.id) + '">' + won(v) + '</td>' +
@@ -294,7 +294,7 @@ function renderKpi(){
   var liq = $("kLiq");
   liq.textContent = m.liquidMonths == null ? "-" : m.liquidMonths.toFixed(1) + "개월";
   liq.className = "v " + (m.liquidMonths == null ? "mut" : (m.liquidMonths < 3 ? "debt" : "asset"));
-  $("kLiqS").textContent = m.liquidMonths == null ? "월 고정지출을 입력하십시오" : ("현금성 " + won(m.cash) + " ÷ 월 " + won(DB.monthlyExpense));
+  $("kLiqS").textContent = m.liquidMonths == null ? "월 고정지출 입력 필요" : ("현금성 " + won(m.cash) + " ÷ 월 " + won(DB.monthlyExpense));
   $("kUsd").textContent = pct(m.usdShare);
   $("kUsdS").textContent = won(m.usdAmount) + "만원이 달러 자산";
   var needFx = !(DB.fx > 0) && (DB.holdings.length || DB.assets.some(function(x){ return x.ccy === "USD" && x.amount; }));
