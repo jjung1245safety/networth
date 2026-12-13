@@ -3,7 +3,7 @@
    의존: engine.js · holdings.js · networth.js · sync.js (전역 함수)
    공개 저장소에 올라가는 코드이므로 개인 숫자를 넣지 않는다.
    ══════════════════════════════════════════════════════════════ */
-var APP_VERSION = "2.1.0";
+var APP_VERSION = "2.2.0";
 
 var LABEL = { mtong:"마이너스통장 상환", park:"비상자금 적립", loan:"신용대출 조기상환", invest:"투자 납입" };
 var PRESET = { A:["mtong","park","loan","invest"], B:["park","mtong","loan","invest"],
@@ -51,7 +51,7 @@ function DEFAULT_DB(){
 }
 
 /* ── 정규화 ─────────────────────────────────── */
-function fnum(v, d){ var n = Number(v); return (v === "" || v === null || v === undefined || !isFinite(n)) ? (d === undefined ? 0 : d) : n; }
+function fnum(v, d){ if(typeof v === "string") v = v.replace(/[,\s]/g, ""); var n = Number(v); return (v === "" || v === null || v === undefined || !isFinite(n)) ? (d === undefined ? 0 : d) : n; }
 function isPlainObj(x){ return x && typeof x === "object" && !Array.isArray(x); }
 
 function mergeSim(src){
@@ -198,11 +198,11 @@ function rowsFor(list, cats, kind){
       var v = toManwon(x.amount, x.ccy, fx); sum += v;
       var extra = "";
       if(isD){
-        extra = '<td data-label="금리 (%)"><input class="cellin" type="number" inputmode="decimal" step="0.1" data-k="debts" data-id="' + esc(x.id) + '" data-f="rate" value="' + (x.rate||0) + '" aria-label="금리"></td>';
+        extra = '<td data-label="금리 (%)"><input class="cellin" type="text" data-num inputmode="decimal" step="0.1" data-k="debts" data-id="' + esc(x.id) + '" data-f="rate" value="' + (x.rate||0) + '" aria-label="금리"></td>';
         if(c.k === "마이너스통장")
-          extra += '<td data-label="한도 (만원)"><input class="cellin" type="number" inputmode="decimal" step="100" data-k="debts" data-id="' + esc(x.id) + '" data-f="limit" value="' + (x.limit||0) + '" aria-label="한도"></td>';
+          extra += '<td data-label="한도 (만원)"><input class="cellin" type="text" data-num inputmode="decimal" step="100" data-k="debts" data-id="' + esc(x.id) + '" data-f="limit" value="' + (x.limit||0) + '" aria-label="한도"></td>';
         else if(c.k === "신용대출" || c.k === "주택담보대출")
-          extra += '<td data-label="잔여 (개월)"><input class="cellin" type="number" inputmode="numeric" step="1" data-k="debts" data-id="' + esc(x.id) + '" data-f="term" value="' + (x.term||0) + '" aria-label="잔여 개월"></td>';
+          extra += '<td data-label="잔여 (개월)"><input class="cellin" type="text" data-num inputmode="numeric" step="1" data-k="debts" data-id="' + esc(x.id) + '" data-f="term" value="' + (x.term||0) + '" aria-label="잔여 개월"></td>';
         else extra += '<td></td>';
       }
       return '<tr>' +
@@ -211,7 +211,7 @@ function rowsFor(list, cats, kind){
         '<td data-label="통화"><select class="cellin" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="ccy" aria-label="통화">' +
           '<option value="KRW"' + (x.ccy==="KRW"?" selected":"") + '>원화</option>' +
           '<option value="USD"' + (x.ccy==="USD"?" selected":"") + '>달러</option></select></td>' +
-        '<td data-label="' + amtLabel(x.ccy) + '"><input class="cellin" type="number" inputmode="decimal" step="any" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="amount" value="' + x.amount + '" aria-label="금액"></td>' +
+        '<td data-label="' + amtLabel(x.ccy) + '"><input class="cellin" type="text" data-num inputmode="decimal" step="any" data-k="' + kind + '" data-id="' + esc(x.id) + '" data-f="amount" value="' + x.amount + '" aria-label="금액"></td>' +
         extra +
         '<td class="c-out ' + (isD?"d":"a") + '" data-label="원화 환산 (만원)" data-conv="' + esc(x.id) + '">' + won(v) + '</td>' +
         '<td class="c-del"><button class="xbtn" data-del="' + kind + '" data-id="' + esc(x.id) + '" aria-label="' + esc(x.name) + ' 삭제">✕</button></td></tr>';
@@ -315,7 +315,7 @@ function renderHoldings(){
   var rows = DB.holdings.map(function(h){
     function inp(f, label, mode, step, cls){
       return '<td data-label="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '><input class="cellin' + (mode === "text" ? " txt" : "") + '" ' +
-        (mode === "text" ? 'type="text" autocapitalize="characters" spellcheck="false"' : 'type="number" inputmode="decimal" step="' + step + '"') +
+        (mode === "text" ? 'type="text" autocapitalize="characters" spellcheck="false"' : 'type="text" data-num inputmode="decimal" step="' + step + '"') +
         (f === "group" ? ' list="grpList"' : '') +
         ' data-k="holdings" data-id="' + esc(h.id) + '" data-f="' + f + '" value="' + esc(h[f]) + '" aria-label="' + label + '"></td>';
     }
@@ -529,7 +529,7 @@ function renderPrio(){
 function renderEvents(){
   $("events").innerHTML = DB.sim.events.length ? DB.sim.events.map(function(e,i){
     return '<div class="evt"><div class="r1"><input type="text" data-ev="memo" data-i="' + i + '" value="' + esc(e.memo) + '" placeholder="항목명" aria-label="항목명">' +
-      '<input type="number" inputmode="decimal" data-ev="amt" data-i="' + i + '" value="' + e.amt + '" step="10" aria-label="금액(만원)"></div>' +
+      '<input type="text" data-num inputmode="decimal" data-ev="amt" data-i="' + i + '" value="' + e.amt + '" step="10" aria-label="금액(만원)"></div>' +
       '<div class="r2"><input type="month" data-ev="ym" data-i="' + i + '" value="' + esc(e.ym) + '" aria-label="연월">' +
       '<select data-ev="repeat" data-i="' + i + '" aria-label="반복">' +
         '<option value="none"' + (e.repeat==="none"?" selected":"") + '>1회만</option><option value="yearly"' + (e.repeat==="yearly"?" selected":"") + '>매년 반복</option>' +
@@ -1027,3 +1027,29 @@ var DB;
   if("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1"))
     navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
+
+
+/* ── 숫자칸 천 단위 쉼표: 입력 중에는 원래 숫자, 칸을 벗어나면 쉼표 표시 ── */
+function fmtNumStr(s){
+  var t = String(s).replace(/,/g, "").trim();
+  if(!/^-?\d+(\.\d+)?$/.test(t)) return s;
+  var neg = t.charAt(0) === "-"; if(neg) t = t.slice(1);
+  var p = t.split(".");
+  p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return (neg ? "-" : "") + p.join(".");
+}
+function fmtNums(){
+  var act = document.activeElement;
+  document.querySelectorAll("input[data-num]:not([data-nofmt])").forEach(function(el){
+    if(el === act) return;
+    var f = fmtNumStr(el.value); if(f !== el.value) el.value = f;
+  });
+}
+document.addEventListener("focusin", function(e){
+  var t = e.target;
+  if(t && t.matches && t.matches("input[data-num]")){ var r = t.value.replace(/,/g, ""); if(r !== t.value) t.value = r; }
+});
+document.addEventListener("focusout", function(e){
+  if(e.target && e.target.matches && e.target.matches("input[data-num]")) setTimeout(fmtNums, 0);
+});
+fmtNums(); setInterval(fmtNums, 400);

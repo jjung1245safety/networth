@@ -140,6 +140,7 @@ svg.chart{display:block;width:100%;height:auto}
 .fd .wrapi{position:relative;display:flex;min-width:0}
 .fd input,.fd select{border:0;border-radius:12px;padding:13px 14px;width:100%;background:var(--fill);text-align:right;min-width:0;max-width:100%;font-weight:600;color:var(--ink);min-height:48px;display:block}
 .fd input[type=text],.fd input[type=password],.fd select{text-align:left}
+.fd input[data-num]{text-align:right}
 .fd input[type=month]{-webkit-appearance:none;appearance:none;text-align:left;line-height:22px}
 .fd input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0}
 .fd .unit{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--ink-3);pointer-events:none;font-weight:500}
@@ -166,7 +167,7 @@ svg.chart{display:block;width:100%;height:auto}
 .evt .r1{display:grid;grid-template-columns:1fr 110px;gap:8px;margin-bottom:8px}
 .evt .r2{display:grid;grid-template-columns:130px 1fr auto;gap:8px;align-items:center}
 .evt input,.evt select{border:0;border-radius:10px;padding:10px;width:100%;background:#fff;min-width:0}
-.evt input[type=number]{text-align:right}
+.evt input[data-num]{text-align:right}
 tr.cur{background:var(--blue-w)!important}
 tr.cur td:first-child{font-weight:700}
 .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--blue);color:#fff;margin-left:6px}
@@ -271,14 +272,15 @@ details[open] > summary::before{content:"▾ "}
   .cards tr.ro{grid-template-columns:1fr auto}
   /* 자산·부채 목록: 1줄 = 항목명 + 원화 금액, 2줄 = 분류·통화·입력 금액 */
   #tA tr:not(.sub):not(.tot):not(.ro),#tD tr:not(.sub):not(.tot):not(.ro){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;padding:14px 20px 16px}
-  #tA td.c-name,#tD td.c-name{grid-column:1 / -1;grid-row:1;padding-right:150px!important;align-self:center}
-  #tA td.c-out,#tD td.c-out{position:absolute;top:17px;right:46px;text-align:right;font-size:17px;white-space:nowrap;padding:0!important}
+  #tA td.c-name,#tD td.c-name{grid-column:1 / -1;grid-row:1;padding-right:34px!important;align-self:center}
+  #tA td.c-out,#tD td.c-out{grid-column:1 / -1;grid-row:2;text-align:left;font-size:22px;font-weight:700;letter-spacing:-.03em;white-space:nowrap;padding:0 0 6px!important;line-height:1.25}
+  #tA .cellin.txt,#tD .cellin.txt{font-size:15px;font-weight:600;color:var(--ink-2);text-overflow:ellipsis;padding:2px 0}
   #tA td.c-out::before,#tD td.c-out::before{display:none}
-  #tA td.c-del,#tD td.c-del{top:12px;right:8px}
+  #tA td.c-del,#tD td.c-del{top:8px;right:8px}
   #tA td[data-label]::before,#tD td[data-label]::before{font-size:11.5px;margin-bottom:3px}
   #tA .cellin:not(.txt),#tD .cellin:not(.txt){padding:8px 10px;border-radius:10px}
   #tA tr.ro,#tD tr.ro{display:flex;justify-content:space-between;align-items:center;padding:14px 50px 16px 20px}
-  #tA tr.ro td.c-out{font-size:17px;position:static;white-space:nowrap}
+  #tA tr.ro td.c-out{font-size:17px;white-space:nowrap;padding:0!important}
   #tA tr.ro td.c-name{padding-right:12px!important}
   #tA tr.ro td:empty{display:none}
   #tA td.c-out:not(:empty)::after,#tD td.c-out:not(:empty)::after,#tA td[data-total]::after,#tD td[data-total]::after,#tA td[data-subval]::after,#tD td[data-subval]::after{content:"만원";font-size:.8em;font-weight:600;margin-left:1px}
@@ -360,8 +362,8 @@ details[open] > summary::before{content:"▾ "}
     <div class="pad">
       <div class="row three base">
         <div class="fd"><label for="asOf">기준 연월</label><input id="asOf" type="month"><span class="hint">기록이 이 연월로 저장됩니다</span></div>
-        <div class="fd"><label for="fx">원/달러 환율</label><div class="wrapi"><input class="hasunit" id="fx" type="number" inputmode="decimal" step="0.1"><span class="unit">원</span></div></div>
-        <div class="fd"><label for="mExp">월 고정지출</label><div class="wrapi"><input class="hasunit" id="mExp" type="number" inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
+        <div class="fd"><label for="fx">원/달러 환율</label><div class="wrapi"><input class="hasunit" id="fx" type="text" data-num inputmode="decimal" step="0.1"><span class="unit">원</span></div></div>
+        <div class="fd"><label for="mExp">월 고정지출</label><div class="wrapi"><input class="hasunit" id="mExp" type="text" data-num inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
       </div>
       <div class="note warn" id="fxWarn" style="display:none;margin:10px 0 0">환율이 0이라 해외주식·달러 자산이 0원으로 계산됩니다. 환율을 입력하십시오.</div>
     </div>
@@ -392,7 +394,7 @@ details[open] > summary::before{content:"▾ "}
   <section class="panel">
     <h2>시세 기준</h2>
     <div class="pad"><div class="row">
-      <div class="fd"><label for="fx2">원/달러 환율 (현황 탭과 같은 값)</label><div class="wrapi"><input class="hasunit" id="fx2" type="number" inputmode="decimal" step="0.1"><span class="unit">원</span></div></div>
+      <div class="fd"><label for="fx2">원/달러 환율 (현황 탭과 같은 값)</label><div class="wrapi"><input class="hasunit" id="fx2" type="text" data-num inputmode="decimal" step="0.1"><span class="unit">원</span></div></div>
       <div class="fd"><label>갱신 방법</label><span class="hint" style="padding-top:6px">증권사 앱을 보면서 현재가와 환율만 고치면 됩니다. 저장은 자동입니다.</span></div>
     </div></div>
   </section>
@@ -401,9 +403,9 @@ details[open] > summary::before{content:"▾ "}
     <h2>양도세 공제 예산 <span class="hb" id="taxYearLbl"></span></h2>
     <div class="pad">
       <div class="row">
-        <div class="fd"><label for="taxRealized">올해 실현손익 (이익−손실)</label><div class="wrapi"><input class="hasunit" id="taxRealized" type="number" inputmode="numeric" step="1"><span class="unit">원</span></div>
+        <div class="fd"><label for="taxRealized">올해 실현손익 (이익−손실)</label><div class="wrapi"><input class="hasunit" id="taxRealized" type="text" data-num inputmode="numeric" step="1"><span class="unit">원</span></div>
           <span class="hint">증권사 앱 양도소득 조회의 올해 순손익을 그대로</span></div>
-        <div class="fd"><label for="taxYear">과세연도</label><input id="taxYear" type="number" inputmode="numeric" step="1"></div>
+        <div class="fd"><label for="taxYear">과세연도</label><input id="taxYear" type="text" data-num data-nofmt inputmode="numeric" step="1"></div>
       </div>
       <div class="meter" id="taxMeter"><div style="width:0%"></div></div>
       <div class="row three" style="margin-top:6px">
@@ -473,31 +475,31 @@ details[open] > summary::before{content:"▾ "}
     <aside>
       <section class="panel"><h2>현금흐름</h2><div class="pad">
         <div class="grp"><div class="row">
-          <div class="fd"><label for="incomeM">월 실수령 소득</label><div class="wrapi"><input class="hasunit" id="incomeM" type="number" inputmode="decimal" step="1"><span class="unit">만원</span></div></div>
-          <div class="fd"><label for="expenseM">월 고정지출</label><div class="wrapi"><input class="hasunit" id="expenseM" type="number" inputmode="decimal" step="1"><span class="unit">만원</span></div></div>
+          <div class="fd"><label for="incomeM">월 실수령 소득</label><div class="wrapi"><input class="hasunit" id="incomeM" type="text" data-num inputmode="decimal" step="1"><span class="unit">만원</span></div></div>
+          <div class="fd"><label for="expenseM">월 고정지출</label><div class="wrapi"><input class="hasunit" id="expenseM" type="text" data-num inputmode="decimal" step="1"><span class="unit">만원</span></div></div>
         </div><div class="derived"><span class="k">대출상환 전 월 여유자금</span><span class="v" id="dSurplus">-</span></div></div>
         <div class="grp"><div class="row">
           <div class="fd"><label for="startYm">시작 연월</label><input id="startYm" type="month"></div>
-          <div class="fd"><label for="months">기간</label><div class="wrapi"><input class="hasunit" id="months" type="number" inputmode="numeric" min="6" max="240" step="6"><span class="unit">개월</span></div></div>
+          <div class="fd"><label for="months">기간</label><div class="wrapi"><input class="hasunit" id="months" type="text" data-num inputmode="numeric" min="6" max="240" step="6"><span class="unit">개월</span></div></div>
         </div></div>
-        <div class="grp"><div class="fd"><label for="otherAssets">기타 순자산 (부동산 등)</label><div class="wrapi"><input class="hasunit" id="otherAssets" type="number" inputmode="decimal" step="100"><span class="unit">만원</span></div></div></div>
+        <div class="grp"><div class="fd"><label for="otherAssets">기타 순자산 (부동산 등)</label><div class="wrapi"><input class="hasunit" id="otherAssets" type="text" data-num inputmode="decimal" step="100"><span class="unit">만원</span></div></div></div>
       </div></section>
       <section class="panel"><h2>부채</h2><div class="pad">
         <div class="grp"><div class="lg">마이너스통장</div>
           <div class="row">
-            <div class="fd"><label for="mtBal">사용액</label><div class="wrapi"><input class="hasunit" id="mtBal" type="number" inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
-            <div class="fd"><label for="mtLimit">한도</label><div class="wrapi"><input class="hasunit" id="mtLimit" type="number" inputmode="decimal" step="100"><span class="unit">만원</span></div></div>
+            <div class="fd"><label for="mtBal">사용액</label><div class="wrapi"><input class="hasunit" id="mtBal" type="text" data-num inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
+            <div class="fd"><label for="mtLimit">한도</label><div class="wrapi"><input class="hasunit" id="mtLimit" type="text" data-num inputmode="decimal" step="100"><span class="unit">만원</span></div></div>
           </div>
-          <div class="row one" style="margin-top:7px"><div class="fd"><label for="mtRate">금리 (연)</label><div class="wrapi"><input class="hasunit" id="mtRate" type="number" inputmode="decimal" step="0.1"><span class="unit">%</span></div></div></div>
+          <div class="row one" style="margin-top:7px"><div class="fd"><label for="mtRate">금리 (연)</label><div class="wrapi"><input class="hasunit" id="mtRate" type="text" data-num inputmode="decimal" step="0.1"><span class="unit">%</span></div></div></div>
         </div>
         <div class="grp"><div class="lg">신용대출</div>
           <div class="row">
-            <div class="fd"><label for="lnBal">잔액</label><div class="wrapi"><input class="hasunit" id="lnBal" type="number" inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
-            <div class="fd"><label for="lnRate">금리 (연)</label><div class="wrapi"><input class="hasunit" id="lnRate" type="number" inputmode="decimal" step="0.1"><span class="unit">%</span></div></div>
+            <div class="fd"><label for="lnBal">잔액</label><div class="wrapi"><input class="hasunit" id="lnBal" type="text" data-num inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
+            <div class="fd"><label for="lnRate">금리 (연)</label><div class="wrapi"><input class="hasunit" id="lnRate" type="text" data-num inputmode="decimal" step="0.1"><span class="unit">%</span></div></div>
           </div>
           <div class="row" style="margin-top:7px">
             <div class="fd"><label for="lnType">상환 방식</label><select id="lnType"><option>원리금균등</option><option>만기일시</option></select></div>
-            <div class="fd"><label for="lnTerm">잔여 기간</label><div class="wrapi"><input class="hasunit" id="lnTerm" type="number" inputmode="numeric" step="1"><span class="unit">개월</span></div></div>
+            <div class="fd"><label for="lnTerm">잔여 기간</label><div class="wrapi"><input class="hasunit" id="lnTerm" type="text" data-num inputmode="numeric" step="1"><span class="unit">개월</span></div></div>
           </div>
           <div class="derived"><span class="k">월 필수 상환액</span><span class="v" id="dPmt">-</span></div>
         </div>
@@ -505,16 +507,16 @@ details[open] > summary::before{content:"▾ "}
       <section class="panel"><h2>자산</h2><div class="pad">
         <div class="grp"><div class="lg">파킹통장 (비상자금)</div>
           <div class="row">
-            <div class="fd"><label for="pkBal">잔액</label><div class="wrapi"><input class="hasunit" id="pkBal" type="number" inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
-            <div class="fd"><label for="pkTarget">목표액</label><div class="wrapi"><input class="hasunit" id="pkTarget" type="number" inputmode="decimal" step="50"><span class="unit">만원</span></div></div>
+            <div class="fd"><label for="pkBal">잔액</label><div class="wrapi"><input class="hasunit" id="pkBal" type="text" data-num inputmode="decimal" step="10"><span class="unit">만원</span></div></div>
+            <div class="fd"><label for="pkTarget">목표액</label><div class="wrapi"><input class="hasunit" id="pkTarget" type="text" data-num inputmode="decimal" step="50"><span class="unit">만원</span></div></div>
           </div>
-          <div class="row one" style="margin-top:7px"><div class="fd"><label for="pkRate">금리 (연)</label><div class="wrapi"><input class="hasunit" id="pkRate" type="number" inputmode="decimal" step="0.1"><span class="unit">%</span></div></div></div>
+          <div class="row one" style="margin-top:7px"><div class="fd"><label for="pkRate">금리 (연)</label><div class="wrapi"><input class="hasunit" id="pkRate" type="text" data-num inputmode="decimal" step="0.1"><span class="unit">%</span></div></div></div>
           <label class="chk"><input type="checkbox" id="pkTax"> 이자소득세 15.4% 반영</label>
         </div>
         <div class="grp"><div class="lg">투자 계좌</div>
           <div class="row">
-            <div class="fd"><label for="ivBal">평가액</label><div class="wrapi"><input class="hasunit" id="ivBal" type="number" inputmode="decimal" step="100"><span class="unit">만원</span></div></div>
-            <div class="fd"><label for="ivRate">가정 수익률 (연)</label><div class="wrapi"><input class="hasunit" id="ivRate" type="number" inputmode="decimal" step="0.5"><span class="unit">%</span></div></div>
+            <div class="fd"><label for="ivBal">평가액</label><div class="wrapi"><input class="hasunit" id="ivBal" type="text" data-num inputmode="decimal" step="100"><span class="unit">만원</span></div></div>
+            <div class="fd"><label for="ivRate">가정 수익률 (연)</label><div class="wrapi"><input class="hasunit" id="ivRate" type="text" data-num inputmode="decimal" step="0.5"><span class="unit">%</span></div></div>
           </div>
         </div>
       </div></section>
@@ -651,10 +653,10 @@ details[open] > summary::before{content:"▾ "}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/engine.js?v=2.1.0"></script>
-<script src="js/holdings.js?v=2.1.0"></script>
-<script src="js/networth.js?v=2.1.0"></script>
-<script src="js/sync.js?v=2.1.0"></script>
-<script src="js/app.js?v=2.1.0"></script>
+<script src="js/engine.js?v=2.2.0"></script>
+<script src="js/holdings.js?v=2.2.0"></script>
+<script src="js/networth.js?v=2.2.0"></script>
+<script src="js/sync.js?v=2.2.0"></script>
+<script src="js/app.js?v=2.2.0"></script>
 </body>
 </html>
