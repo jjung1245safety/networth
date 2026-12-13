@@ -3,7 +3,7 @@
    의존: engine.js · holdings.js · networth.js · sync.js (전역 함수)
    공개 저장소에 올라가는 코드이므로 개인 숫자를 넣지 않는다.
    ══════════════════════════════════════════════════════════════ */
-var APP_VERSION = "2.2.0";
+var APP_VERSION = "2.3.0";
 
 var LABEL = { mtong:"마이너스통장 상환", park:"비상자금 적립", loan:"신용대출 조기상환", invest:"투자 납입" };
 var PRESET = { A:["mtong","park","loan","invest"], B:["park","mtong","loan","invest"],
@@ -661,7 +661,9 @@ var STATE_TEXT = { local:"기기 저장", pending:"전송 대기", syncing:"전�
 function renderStatus(st){
   var pill = $("syncPill"); if(!pill) return;
   pill.setAttribute("data-s", st.state);
-  $("syncText").textContent = STATE_TEXT[st.state] + (st.state === "synced" && st.at ? " " + hhmm(st.at) : "");
+  var vo = typeof SYNC !== "undefined" && SYNC.isViewOnly && SYNC.isViewOnly();
+  $("syncText").textContent = (vo && st.state === "synced" ? "보기 전용" : STATE_TEXT[st.state]) + (st.state === "synced" && st.at ? " " + hhmm(st.at) : "");
+  document.body.classList.toggle("viewonly", !!vo);
   var sl = $("setStatus");
   if(sl){ sl.setAttribute("data-s", st.state); sl.textContent = (st.message || STATE_TEXT[st.state]) + (st.at ? " · " + hhmm(st.at) : ""); }
 }
@@ -767,6 +769,7 @@ function openSettings(){
   $("sToken").value = "";
   $("sToken").placeholder = c.hasToken ? "●●●● 저장됨 (바꿀 때만 입력)" : "github_pat_…";
   $("sDevice").value = deviceName();
+  $("sView").checked = !!c.viewOnly;
   $("appVer").textContent = "버전 " + APP_VERSION;
   renderStatus(SYNC.status());
   checkStorage();
@@ -778,7 +781,7 @@ $("bSetClose").onclick = function(){ closeSheet("setBg"); };
 $("sDevice").addEventListener("change", function(){ var v = this.value.trim().slice(0,40); try{ if(v) LS.setItem("nw.device", v); }catch(e){} });
 
 $("bSyncSave").onclick = function(){
-  var ok = SYNC.configure({ owner:$("sOwner").value, repo:$("sRepo").value || "networth-data", path:"data.json", branch:"main", token:$("sToken").value });
+  var ok = SYNC.configure({ owner:$("sOwner").value, repo:$("sRepo").value || "networth-data", path:"data.json", branch:"main", token:$("sToken").value, viewOnly:$("sView").checked });
   $("sToken").value = "";
   if(!ok){ toast("사용자명 · 저장소 · 토큰을 모두 입력하십시오."); return; }
   $("sToken").placeholder = "●●●● 저장됨 (바꿀 때만 입력)";
@@ -803,7 +806,7 @@ $("bSyncNow").onclick = function(){
     if(!SYNC.isConfigured()){ toast("동기화가 설정되어 있지 않습니다."); return; }
     if(Date.now() - armed > 3000){ armed = Date.now(); this.textContent = "한 번 더 누르면 해제"; var b = this; setTimeout(function(){ b.textContent = "연결 해제"; }, 3000); return; }
     armed = 0; this.textContent = "연결 해제";
-    SYNC.disconnect(); $("sToken").placeholder = "github_pat_…";
+    SYNC.disconnect(); $("sToken").placeholder = "github_pat_…"; renderStatus(SYNC.status());
     toast("연결을 해제했습니다. 이 기기의 토큰을 지웠고, 자산 데이터는 기기에 남아 있습니다.");
   };
 })();

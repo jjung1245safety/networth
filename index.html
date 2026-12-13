@@ -297,6 +297,15 @@ details[open] > summary::before{content:"▾ "}
   .sheetbox{max-height:calc(100vh - 24px - var(--sat));max-height:calc(100dvh - var(--sat) - 12px)}
 }
 @media (max-width:380px){ .kpi .v{font-size:18px} .kpi.hero .v{font-size:30px} .kpi{padding-left:16px;padding-right:16px} }
+
+/* 보기 전용 기기 */
+.viewchk{font-size:14px;font-weight:600;color:var(--ink);margin-top:14px;background:var(--fill);padding:12px 14px;border-radius:12px}
+.viewchk input{width:18px;height:18px;accent-color:var(--blue)}
+.viewonly .wrap input,.viewonly .wrap select,.viewonly .wrap button{pointer-events:none}
+.viewonly .wrap .cellin,.viewonly .wrap .fd input,.viewonly .wrap .fd select,.viewonly .wrap .evt input,.viewonly .wrap .evt select{background:transparent!important;-webkit-appearance:none;appearance:none}
+.viewonly .wrap .xbtn,.viewonly #bAddA,.viewonly #bAddD,.viewonly #bAddH,.viewonly #bSnap,.viewonly #bAddEvt,.viewonly #bTaxReset,.viewonly #firstNote,.viewonly #bLoad{display:none!important}
+.viewonly .wrap .btn{opacity:.4}
+.viewonly .pill[data-s=synced]{background:var(--blue-w);color:var(--blue-d)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   nav.tabs,.top-r,.xbtn,.sheet-bg,details,.noprint{display:none!important}
@@ -584,6 +593,7 @@ details[open] > summary::before{content:"▾ "}
         <div class="fd"><label for="sToken">토큰 (Fine-grained)</label><input id="sToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
           <span class="hint" id="sTokenHint">이 기기에만 저장되고 다시 표시되지 않습니다</span></div>
       </div>
+      <label class="chk viewchk"><input type="checkbox" id="sView"> 이 기기는 보기만 하기 (수정·저장 안 함, 항상 저장소 내용 표시)</label>
       <div class="btnrow">
         <button class="btn primary" id="bSyncSave">저장하고 동기화</button>
         <button class="btn" id="bSyncTest">연결 시험</button>
@@ -653,10 +663,10 @@ details[open] > summary::before{content:"▾ "}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/engine.js?v=2.2.0"></script>
-<script src="js/holdings.js?v=2.2.0"></script>
-<script src="js/networth.js?v=2.2.0"></script>
-<script src="js/sync.js?v=2.2.0"></script>
-<script src="js/app.js?v=2.2.0"></script>
+<script src="js/engine.js?v=2.3.0"></script>
+<script src="js/holdings.js?v=2.3.0"></script>
+<script src="js/networth.js?v=2.3.0"></script>
+<script src="js/sync.js?v=2.3.0"></script>
+<script src="js/app.js?v=2.3.0"></script>
 </body>
 </html>

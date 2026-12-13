@@ -51,13 +51,16 @@ function createSync(opt){
   }
   var cfg = readCfg();
 
+  function isView(){ return !!(cfg && cfg.viewOnly); }
+
   /* ── 상태 ─────────────────────────────────────── */
   function setStatus(state, message){
     st = { state: state, message: message || "", at: now() };
     try{ onStatus(st); }catch(e){}
   }
   function idleStatus(){
-    if(!cfg) setStatus("local", storageOk ? "이 기기에만 저장 중 (동기화 미설정)" : "이 브라우저는 기기 저장을 막고 있습니다 — 파일로 백업하십시오");
+    if(cfg && cfg.viewOnly) setStatus("synced", "보기 전용 · 저장소 내용을 보여주는 중");
+    else if(!cfg) setStatus("local", storageOk ? "이 기기에만 저장 중 (동기화 미설정)" : "이 브라우저는 기기 저장을 막고 있습니다 — 파일로 백업하십시오");
     else if(mem.meta.dirty) setStatus("pending", "전송 대기");
     else setStatus("synced", "동기화 완료");
   }
@@ -127,6 +130,7 @@ function createSync(opt){
   function loadLocal(){ return mem.data == null ? null : JSON.parse(JSON.stringify(mem.data)); }
 
   function saveLocal(data){
+    if(isView()) return false;                                   // 보기 전용 기기는 기록하지 않는다
     var next = JSON.stringify(data);
     if(mem.data != null && JSON.stringify(mem.data) === next) return false;   // 내용 동일 → 변경 아님
     mem.data = JSON.parse(next);
@@ -155,7 +159,7 @@ function createSync(opt){
     mem.meta.lastSyncAt = now(); mem.meta.updatedAt = now();
     writeDoc();
     conflict = null;
-    setStatus("synced", "다른 기기의 최신본을 받았습니다");
+    setStatus("synced", isView() ? "보기 전용 · 최신본을 받았습니다" : "다른 기기의 최신본을 받았습니다");
     try{ onRemote(loadLocal()); }catch(e){}
     return { action: "adopted" };
   }
@@ -207,7 +211,7 @@ function createSync(opt){
   var LOOP_MSG = { kind: "http", retry: 60000, msg: "저장소가 변경을 계속 거절합니다 — 1분 뒤 다시 시도합니다." };
   async function _push(depth){
     depth = depth || 0;
-    if(!cfg || !mem.meta.dirty || mem.data == null || conflict) return { action: "none" };
+    if(!cfg || isView() || !mem.meta.dirty || mem.data == null || conflict) return { action: "none" };
     if(mem.meta.target && mem.meta.target !== targetKey()) return _pull(depth);   // 대상이 바뀌었으면 먼저 확인
     setStatus("syncing", "전송 중");
     var r = await putRemote(mem.meta.baseSha);
@@ -233,6 +237,13 @@ function createSync(opt){
     setStatus("syncing", "확인 중");
     var r = await getRemote();
     try{ flush(); }catch(e){}                                   // 판단 직전, 화면의 미저장 입력을 먼저 저장
+    if(isView()){                                               // 보기 전용: 항상 저장소 내용을 따른다
+      if(r.net){ offline(); return { action: "offline" }; }
+      if(r.err){ fail(r.err); return { action: "error" }; }
+      if(r.missing){ setStatus("error", "저장소에 아직 데이터가 없습니다"); return { action: "none" }; }
+      if(r.sha === mem.meta.baseSha && !mem.meta.dirty){ setStatus("synced", "보기 전용 · 최신 상태"); return { action: "none" }; }
+      return adopt(r.payload.data, r.sha);
+    }
     if(mem.data != null && mem.meta.target && mem.meta.target !== targetKey()){
       // 마지막으로 맞춘 곳과 다른 저장소·경로 — 그쪽 파일로 조용히 덮지 않도록 현재 데이터를 '수정됨'으로 둔다
       mem.meta.dirty = true; mem.meta.baseSha = null; mem.meta.target = null; writeDoc();
@@ -287,8 +298,9 @@ function createSync(opt){
     catch(e){ return { ok: false, message: "인터넷에 연결되어 있지 않습니다." }; }
     if(!res.ok){ var e = await classify(res); return { ok: false, message: e.msg }; }
     var b = {}; try{ b = await res.json(); }catch(x){}
+    if(isView()) return { ok: true, message: "보기 전용 연결 확인 — " + cfg.owner + "/" + cfg.repo };
     if(b && b.permissions && b.permissions.push === false)
-      return { ok: false, message: "읽기만 가능한 토큰입니다. Contents 권한을 Read and write로 발급하십시오." };
+      return { ok: false, message: "읽기만 가능한 토큰입니다. 보기만 할 기기라면 '이 기기는 보기만'을 켜십시오." };
     if(b && b.private === false)
       return { ok: true, warn: true, message: "연결됐지만 이 저장소는 공개(Public)입니다. 자산 데이터는 비공개 저장소에 두십시오." };
     return { ok: true, message: "연결 확인 — 비공개 저장소 " + cfg.owner + "/" + cfg.repo };
@@ -299,9 +311,11 @@ function createSync(opt){
     var prevToken = cfg && cfg.token;
     cfg = { owner: String(c.owner || "").trim(), repo: String(c.repo || "").trim(),
             path: String(c.path || "data.json").trim() || "data.json",
-            branch: String(c.branch || "main").trim() || "main", token: String(c.token || "").trim() };
+            branch: String(c.branch || "main").trim() || "main", token: String(c.token || "").trim(),
+            viewOnly: !!c.viewOnly };
     if(!cfg.token && prevToken) cfg.token = prevToken;          // 토큰 칸을 비우면 기존 토큰 유지
     if(!cfg.owner || !cfg.repo || !cfg.token){ cfg = null; idleStatus(); return false; }
+    if(cfg.viewOnly){ mem.meta.dirty = false; writeDoc(); if(timer){ clearT(timer); timer = null; } }   // 보낼 것 없음
     sset(K_CFG, JSON.stringify(cfg));
     conflict = null;
     idleStatus();
@@ -314,8 +328,8 @@ function createSync(opt){
     idleStatus();
   }
   function publicConfig(){
-    return cfg ? { owner: cfg.owner, repo: cfg.repo, path: cfg.path, branch: cfg.branch, hasToken: !!cfg.token }
-               : { owner: "", repo: "", path: "data.json", branch: "main", hasToken: false };
+    return cfg ? { owner: cfg.owner, repo: cfg.repo, path: cfg.path, branch: cfg.branch, hasToken: !!cfg.token, viewOnly: !!cfg.viewOnly }
+               : { owner: "", repo: "", path: "data.json", branch: "main", hasToken: false, viewOnly: false };
   }
 
   idleStatus();
@@ -327,6 +341,7 @@ function createSync(opt){
     configure: configure,
     disconnect: disconnect,
     isConfigured: function(){ return !!cfg; },
+    isViewOnly: isView,
     publicConfig: publicConfig,
     status: function(){ return { state: st.state, message: st.message, at: st.at }; },
     meta: function(){ return JSON.parse(JSON.stringify(mem.meta)); },
