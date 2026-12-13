@@ -3,7 +3,7 @@
    의존: engine.js · holdings.js · networth.js · sync.js (전역 함수)
    공개 저장소에 올라가는 코드이므로 개인 숫자를 넣지 않는다.
    ══════════════════════════════════════════════════════════════ */
-var APP_VERSION = "2.3.0";
+var APP_VERSION = "2.4.0";
 
 var LABEL = { mtong:"마이너스통장 상환", park:"비상자금 적립", loan:"신용대출 조기상환", invest:"투자 납입" };
 var PRESET = { A:["mtong","park","loan","invest"], B:["park","mtong","loan","invest"],
@@ -225,7 +225,7 @@ function rowsFor(list, cats, kind){
     html += '<tr class="sub"><td>' + c.k + '</td><td colspan="' + span + '"></td>' +
             '<td data-subval="' + c.k + '">' + won(sum) + '</td><td></td></tr>' + body;
   });
-  if(!html) html = '<tr><td colspan="' + cols + '" class="empty">항목이 없습니다. 위의 ＋ 버튼으로 추가하십시오.</td></tr>';
+  if(!html) html = '<tr><td colspan="' + cols + '" class="empty">항목이 없습니다. 편집 → 추가</td></tr>';
   html += '<tr class="tot"><td>' + (isD?"총부채":"총자산") + '</td><td colspan="' + span + '"></td>' +
           '<td class="' + (isD?"d":"a") + '" data-total="' + kind + '">' + won(grand) + '</td><td></td></tr>';
   var head = isD
@@ -328,7 +328,7 @@ function renderHoldings(){
       out("split", "주가 · 환율 효과 (만원)", "c-wide c-hide") + out("w", "비중", "c-hide") + out("mtax", "지금 팔면 세액", "c-tax c-hide") +
       '<td class="c-del"><button class="xbtn" data-del="holdings" data-id="' + esc(h.id) + '" aria-label="' + esc(h.ticker || "종목") + ' 삭제">✕</button></td></tr>';
   }).join("");
-  if(!rows) rows = '<tr><td colspan="13" class="empty">종목이 없습니다. ＋ 종목으로 추가하십시오.</td></tr>';
+  if(!rows) rows = '<tr><td colspan="13" class="empty">종목이 없습니다. 편집 → 종목 추가</td></tr>';
   $("tH").innerHTML = head + '<tbody>' + rows + '</tbody>';
   if(!$("grpList")) document.body.insertAdjacentHTML("beforeend", dl);
   else $("grpList").outerHTML = dl;
@@ -1056,3 +1056,15 @@ document.addEventListener("focusout", function(e){
   if(e.target && e.target.matches && e.target.matches("input[data-num]")) setTimeout(fmtNums, 0);
 });
 fmtNums(); setInterval(fmtNums, 400);
+
+
+/* ── 묶음별 보기 / 편집 전환 ── */
+document.addEventListener("click", function(e){
+  var b = e.target.closest && e.target.closest("[data-edit]"); if(!b) return;
+  var panel = b.closest(".panel"); if(!panel) return;
+  var on = !panel.classList.contains("editing");
+  if(!on && document.activeElement && panel.contains(document.activeElement)) try{ document.activeElement.blur(); }catch(x){}
+  panel.classList.toggle("editing", on);
+  b.textContent = on ? "완료" : "편집";
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+});
