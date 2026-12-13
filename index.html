@@ -183,10 +183,10 @@ details[open] > summary::before{content:"▾ "}
 .toast.on{opacity:1}
 
 /* 시트(설정·충돌) */
-.sheet-bg{position:fixed;inset:0;background:rgba(19,23,31,.5);z-index:70;display:none;align-items:flex-end;justify-content:center}
+.sheet-bg{position:fixed;inset:0;background:rgba(19,23,31,.5);z-index:70;display:none;align-items:flex-end;justify-content:center;padding-top:calc(var(--sat) + 12px)}
 .sheet-bg.on{display:flex}
 @media (min-width:761px){.sheet-bg{align-items:center}}
-.sheetbox{background:var(--surface);width:100%;max-width:560px;max-height:calc(100vh - 40px);overflow:auto;border-radius:12px 12px 0 0;padding:0 0 calc(16px + var(--sab))}
+.sheetbox{background:var(--surface);width:100%;max-width:560px;max-height:calc(100vh - 40px);max-height:calc(100dvh - var(--sat) - 12px);overflow:auto;-webkit-overflow-scrolling:touch;border-radius:12px 12px 0 0;padding:0 0 calc(16px + var(--sab))}
 @media (min-width:761px){.sheetbox{border-radius:10px}}
 .sheetbox header{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--line-2);padding:13px 16px;display:flex;justify-content:space-between;align-items:center;z-index:1}
 .sheetbox header h3{margin:0;font-size:15px;letter-spacing:-.02em}
@@ -263,7 +263,7 @@ details[open] > summary::before{content:"▾ "}
   #tH td.c-out{font-size:13px}
   #tH td[data-label]::before{font-size:10px}
   #tH tr.hz td.c-hide{display:none}
-  .sheetbox{max-height:calc(100vh - 24px - var(--sat))}
+  .sheetbox{max-height:calc(100vh - 24px - var(--sat));max-height:calc(100dvh - var(--sat) - 12px)}
 }
 @media (max-width:380px){ .kpi .v{font-size:17px} .kpi.hero .v{font-size:24px} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
